@@ -56,6 +56,33 @@ function newTraceId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * 外部 ID 精度守卫（AGENTS.md §4 / 02 文档 §2 D-14）。
+ *
+ * 外部透传 ID（courseId / chapterId / videoId / studentId 等）一律是字符串：
+ * 上游雪花 ID 形如 2038618714734256130，超出 Number.MAX_SAFE_INTEGER，
+ * 一旦被当成 number 就会静默丢精度，表现为“查不到这条数据”。
+ * 这里在请求发出前直接拦住 number 形态的 ID。
+ */
+const EXTERNAL_ID_KEY = /Id$/;
+
+export function assertStringIds(payload: unknown, path = "payload"): void {
+  if (Array.isArray(payload)) {
+    payload.forEach((item, index) => assertStringIds(item, path + "[" + index + "]"));
+    return;
+  }
+  if (payload === null || typeof payload !== "object") {
+    return;
+  }
+  for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
+    const current = path + "." + key;
+    if (EXTERNAL_ID_KEY.test(key) && typeof value === "number") {
+      throw new TypeError("外部 ID 必须是字符串，否则会丢精度：" + current);
+    }
+    assertStringIds(value, current);
+  }
+}
+
 export const http: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 60_000,
@@ -104,6 +131,8 @@ http.interceptors.response.use(
  * 页面据此判断 loading / empty / error 三态。
  */
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
+  assertStringIds(config.params, "params");
+  assertStringIds(config.data, "data");
   const response = await http.request<ApiResponse<T>>(config);
   return (response.data?.data ?? null) as T;
 }
