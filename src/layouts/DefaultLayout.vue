@@ -192,7 +192,7 @@ function handleLogout(): void {
 .app-shell__brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   height: var(--nav-height);
   padding: 0 20px;
   border-bottom: 1px solid var(--border-soft);
@@ -203,17 +203,17 @@ function handleLogout(): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   background: var(--ink);
   color: var(--on-accent);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .app-shell__brand-text {
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -325,19 +325,19 @@ function handleLogout(): void {
 .app-shell__header-left {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
 .app-shell__title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
 
 .app-shell__scope {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -347,8 +347,8 @@ function handleLogout(): void {
 .app-shell__header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 10px;
+  font-size: 14px;
   color: var(--ink-2);
 }
 

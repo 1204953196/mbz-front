@@ -36,8 +36,6 @@
             </template>
             <template v-else>
               <router-link class="portal-account__link" to="/login">登录</router-link>
-              <span class="portal-account__split">|</span>
-              <a class="portal-account__link" href="#" @click.prevent="handleRegister">注册</a>
             </template>
           </div>
         </div>
@@ -155,10 +153,6 @@ const footerColumns: FooterColumn[] = [
   }
 ];
 
-function handleRegister(): void {
-  ElMessage.info("注册功能尚未开放，敬请期待");
-}
-
 function handleLogout(): void {
   portal.logout();
   ElMessage.info("已退出登录");
@@ -187,14 +181,14 @@ function handleLogout(): void {
 .portal-header__inner {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 32px;
   min-height: var(--nav-height);
 }
 
 .portal-logo {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   text-decoration: none;
   flex-shrink: 0;
 }
@@ -203,17 +197,17 @@ function handleLogout(): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   background: var(--ink);
   color: var(--on-accent);
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
 }
 
 .portal-logo__text {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -227,9 +221,9 @@ function handleLogout(): void {
 }
 
 .portal-nav__item {
-  padding: 6px 12px;
+  padding: 8px 14px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 15px;
   text-decoration: none;
   border-radius: var(--radius-pill);
   white-space: nowrap;
@@ -249,14 +243,14 @@ function handleLogout(): void {
 .portal-header__tools {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .portal-account {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 14px;
 }
 
 .portal-account__link {

@@ -2,7 +2,8 @@
  * portal 域 store（组长维护）
  * ------------------------------------------------------------------
  * 只存放门户官网自身的登录态，不承载业务逻辑：
- * - account / isLoggedIn：门户登录态（骨架阶段为前端静态账号，见 staticAccount.ts）
+ * - account / isLoggedIn：门户登录态（凭证来自码帮主学院线上账号体系，见 api/mbzEdu.ts）
+ * - token：登录后拿到的凭证，供后续调用对方接口时带在 header 上
  *
  * 业务域 store 仍然是 sales / teaching / practice / analytics，
  * 本 store 不替代任何业务域 store。
@@ -14,32 +15,44 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
-import { clearSessionAccount, readSessionAccount, writeSessionAccount } from "@/utils/portalSession";
+import {
+  clearSessionAccount,
+  readSessionAccount,
+  readSessionToken,
+  writeSessionAccount,
+  writeSessionToken
+} from "@/utils/portalSession";
 
 export const usePortalStore = defineStore("portal", () => {
   /**
-   * 当前登录账号（未登录为空串；骨架阶段为前端静态账号）。
+   * 当前登录账号（未登录为空串；取对方会员昵称，拿不到时用手机号）。
    * 初值从 sessionStorage 恢复：刷新页面后登录态仍在，
    * 应用内页面的登录守卫才不会把已登录用户弹回登录页。
    */
   const account = ref<string>(readSessionAccount());
 
+  /** 登录凭证（未登录为空串） */
+  const token = ref<string>(readSessionToken());
+
   /** 是否已登录 */
   const isLoggedIn = computed<boolean>(() => account.value.length > 0);
 
-  /** 记录登录账号（校验由登录页完成），并持久化到 sessionStorage */
-  function login(name: string): void {
+  /** 记录登录账号与凭证（校验由登录页调用真实接口完成），并持久化到 sessionStorage */
+  function login(name: string, sessionToken = ""): void {
     account.value = name;
+    token.value = sessionToken;
     writeSessionAccount(name);
+    writeSessionToken(sessionToken);
   }
 
   /** 退出登录：清空内存态与 sessionStorage */
   function logout(): void {
     account.value = "";
+    token.value = "";
     clearSessionAccount();
   }
 
-  return { account, isLoggedIn, login, logout };
+  return { account, token, isLoggedIn, login, logout };
 });
 
 export default usePortalStore;
