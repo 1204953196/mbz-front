@@ -4,7 +4,12 @@
       <div v-if="loading" class="chat-window__state">
         <el-skeleton :rows="3" animated />
       </div>
-      <el-empty v-else-if="messages.length === 0" :description="emptyText" />
+      <div v-else-if="messages.length === 0" class="chat-window__empty">
+        <!-- 空态：使用方可传 #empty 槽放自己的欢迎语；不传时退回内置的紧凑空态 -->
+        <slot name="empty">
+          <el-empty :image-size="96" :description="emptyText" />
+        </slot>
+      </div>
       <ul v-else class="chat-window__list">
         <li
           v-for="message in messages"
@@ -26,12 +31,14 @@
           </el-collapse>
         </li>
       </ul>
+      <!-- 消息流末尾的状态位：使用方放「正在回复 / 发送失败重试」等，ChatWindow 不关心内容 -->
+      <slot name="status" />
     </div>
     <div class="chat-window__input">
       <el-input
         v-model="draft"
         type="textarea"
-        :rows="3"
+        :autosize="{ minRows: 2, maxRows: 5 }"
         :placeholder="placeholder"
         :disabled="disabled || loading"
         @keydown.ctrl.enter.prevent="handleSend"
@@ -99,12 +106,34 @@ function handleSend(): void {
 }
 
 .chat-window__body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-height: 0;
   overflow-y: auto;
   padding: 12px 4px;
 }
 
+/* 空态与加载态：垂直居中，内容再长也不压缩（超出则滚动） */
+.chat-window__state,
+.chat-window__empty {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-window__state {
+  align-items: flex-start;
+}
+
+.chat-window__empty :deep(.el-empty) {
+  padding: 8px 0;
+}
+
+/* 消息流按内容撑开，不参与压缩，避免长对话被压扁 */
 .chat-window__list {
+  flex: 0 0 auto;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -204,10 +233,12 @@ function handleSend(): void {
 
 .chat-window__input :deep(.el-textarea__inner) {
   border-radius: var(--radius-control);
-  padding: 12px 14px;
+  padding: 10px 14px;
   font-family: inherit;
   font-size: 15px;
   line-height: 1.6;
+  /* 去掉原生拖拽角标：输入框高度由组件自己伸缩，拖拽会破坏圆角与对齐 */
+  resize: none;
 }
 
 .chat-window__input :deep(.el-button) {

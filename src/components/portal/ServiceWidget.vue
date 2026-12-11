@@ -36,34 +36,47 @@
         </button>
       </header>
 
-      <div v-if="messages.length === 0" class="service-panel__starters">
-        <button
-          v-for="question in starterQuestions"
-          :key="question"
-          class="service-panel__starter"
-          type="button"
-          :disabled="sending"
-          @click="send(question)"
-        >
-          {{ question }}
-        </button>
-      </div>
-
       <div ref="chatRef" class="service-panel__chat">
         <ChatWindow
           :messages="messages"
           :disabled="sending"
           placeholder="想了解什么？Ctrl + Enter 发送"
-          empty-text="直接问，或点上面的问题"
           @send="send"
-        />
+        >
+          <!-- 空态：欢迎语 + 开场问题居中成一组，不再是「顶部一排问题 + 一张大插画」 -->
+          <template #empty>
+            <div class="service-welcome">
+              <span class="service-welcome__mark" aria-hidden="true">码</span>
+              <p class="service-welcome__title">你好，我是课程顾问</p>
+              <p class="service-welcome__sub">选方向、挑课程、问报名，直接问我就行</p>
+              <div class="service-panel__starters">
+                <button
+                  v-for="question in starterQuestions"
+                  :key="question"
+                  class="service-panel__starter"
+                  type="button"
+                  :disabled="sending"
+                  @click="send(question)"
+                >
+                  {{ question }}
+                </button>
+              </div>
+            </div>
+          </template>
+          <!-- 状态跟消息流走：正在回复 / 发送失败重试都紧跟在最后一条消息后面 -->
+          <template #status>
+            <p v-if="sending" class="service-panel__note" role="status">正在回复…</p>
+            <p
+              v-else-if="failedText"
+              class="service-panel__note service-panel__note--error"
+              role="alert"
+            >
+              这条没发出去
+              <button class="service-panel__link" type="button" @click="retry">重试</button>
+            </p>
+          </template>
+        </ChatWindow>
       </div>
-
-      <p v-if="sending" class="service-panel__note" role="status">正在回复…</p>
-      <p v-else-if="failedText" class="service-panel__note service-panel__note--error" role="alert">
-        这条没发出去
-        <button class="service-panel__link" type="button" @click="retry">重试</button>
-      </p>
     </section>
 
     <button
@@ -131,7 +144,7 @@ import type { ChatMessage, SalesChatRequest, SalesChatResponse } from "@/types";
  *   展开同一个窗口，访客在官网点「咨询」不会被带进登录后的应用壳；
  * - 消息流统一走公共组件 ChatWindow，这里只负责会话状态与请求编排；
  * - 访客可直接咨询（FR-006 允许游客 userId 为空），因此不传 userId：
- *   门户登录态目前只是前端静态账号名，不是外部学员 ID，不能当 userId 用；
+ *   门户登录态是码帮主学院账号（昵称或手机号 + token），不是本项目后端的学员 ID，不能当 userId 用；
  * - 关闭窗口保留当前对话，误关不丢上下文；需要重新开始时点「新对话」；
  * - 错误提示由 axios 拦截器统一弹出，这里只在窗口内给出重试入口，不重复弹。
  */
@@ -147,6 +160,9 @@ const panelRef = ref<HTMLElement | null>(null);
 const chatRef = ref<HTMLElement | null>(null);
 
 let conversationId = "";
+/** 消息区是否贴在底部（输入框长高、窗口缩放时据此决定要不要跟着滚） */
+let pinnedToBottom = true;
+let bodyObserver: ResizeObserver | null = null;
 
 function toggle(): void {
   toggleConsultPanel();
@@ -217,11 +233,34 @@ async function request(content: string): Promise<void> {
   }
 }
 
+function messageBody(): HTMLElement | null {
+  return chatRef.value?.querySelector<HTMLElement>(".chat-window__body") ?? null;
+}
+
 /** 新消息到达后把消息区滚到底（ChatWindow 只负责渲染，滚动由使用方驱动） */
 function scrollToBottom(): void {
-  const body = chatRef.value?.querySelector<HTMLElement>(".chat-window__body");
+  const body = messageBody();
   if (body) {
     body.scrollTop = body.scrollHeight;
+    pinnedToBottom = true;
+  }
+}
+
+/** 用户手动上翻后不再自动贴底；滚回底部后恢复贴底 */
+function onBodyScroll(): void {
+  const body = messageBody();
+  if (body) {
+    pinnedToBottom = body.scrollHeight - body.clientHeight - body.scrollTop <= 4;
+  }
+}
+
+/**
+ * 输入框自动增高会把消息区压矮（窗口高度固定），贴底时必须跟着滚到底，
+ * 否则最后一条消息会被输入框遮住半截。消息区高度变化即覆盖这一场景。
+ */
+function onBodyResize(): void {
+  if (pinnedToBottom) {
+    scrollToBottom();
   }
 }
 
@@ -241,7 +280,7 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
-watch([messages, open], async () => {
+watch([messages, open, sending, failedText], async () => {
   await nextTick();
   scrollToBottom();
 });
@@ -258,10 +297,22 @@ watch(open, async (isOpen) => {
 
 onMounted(() => {
   document.addEventListener("keydown", onKeydown);
+  const body = messageBody();
+  if (!body) {
+    return;
+  }
+  body.addEventListener("scroll", onBodyScroll, { passive: true });
+  if (typeof ResizeObserver === "function") {
+    bodyObserver = new ResizeObserver(onBodyResize);
+    bodyObserver.observe(body);
+  }
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("keydown", onKeydown);
+  bodyObserver?.disconnect();
+  bodyObserver = null;
+  messageBody()?.removeEventListener("scroll", onBodyScroll);
 });
 </script>
 
@@ -362,12 +413,51 @@ onBeforeUnmount(() => {
   color: var(--ink);
 }
 
+/* ---------- 空态欢迎语 ---------- */
+.service-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 8px 0 12px;
+  text-align: center;
+}
+
+.service-welcome__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--ink);
+  color: var(--on-accent);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.service-welcome__title {
+  margin: 14px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.service-welcome__sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
 /* ---------- 开场问题 ---------- */
 .service-panel__starters {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  padding: 12px 16px 0;
+  margin-top: 18px;
 }
 
 .service-panel__starter {
@@ -407,15 +497,19 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* ---------- 状态条 ---------- */
+/* ---------- 消息流内的状态（正在回复 / 发送失败） ---------- */
 .service-panel__note {
-  display: flex;
+  display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: 4px;
-  margin: 0;
-  padding: 0 16px 12px;
+  margin: 0 0 18px;
+  padding: 8px 12px;
+  border-radius: var(--radius-card);
+  border-bottom-left-radius: var(--radius-tag);
+  background: var(--surface-2);
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
 }
 

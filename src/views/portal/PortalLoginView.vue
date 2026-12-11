@@ -1,5 +1,6 @@
 <!--
-  门户官网登录页（组长维护的骨架页面）。
+  门户官网登录页（组长维护）。
+  登录走码帮主学院线上账号体系（手机号 + 密码），
   登录成功后进入**登录后工作台** /home（功能中枢），而不是回到官网首页。
 -->
 <template>
@@ -14,8 +15,6 @@
 
       <div class="portal-sign__tabs">
         <span class="portal-sign__tab portal-sign__tab--active">登录</span>
-        <span class="portal-sign__dot">·</span>
-        <a class="portal-sign__tab" href="#" @click.prevent="handleRegister">注册</a>
       </div>
 
       <form class="portal-sign__form" @submit.prevent="handleSubmit">
@@ -27,11 +26,13 @@
             </svg>
           </span>
           <input
-            v-model.trim="username"
+            v-model.trim="mobile"
             class="portal-sign__input"
-            type="text"
-            autocomplete="username"
-            placeholder="账号"
+            type="tel"
+            inputmode="numeric"
+            autocomplete="tel"
+            placeholder="手机号"
+            :disabled="submitting"
           />
         </label>
 
@@ -48,15 +49,14 @@
             type="password"
             autocomplete="current-password"
             placeholder="密码"
+            :disabled="submitting"
           />
         </label>
 
-        <button class="portal-sign__submit" type="submit">登录</button>
+        <button class="portal-sign__submit" type="submit" :disabled="submitting">
+          {{ submitting ? "登录中…" : "登录" }}
+        </button>
       </form>
-
-      <p class="portal-sign__hint">
-        演示账号：{{ STATIC_ACCOUNT.username }}　密码：{{ STATIC_ACCOUNT.password }}（静态占位，非真实鉴权）
-      </p>
 
       <div class="portal-sign__more">
         <h6 class="portal-sign__more-title">社交帐号登录</h6>
@@ -95,21 +95,20 @@ import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 
+import { fetchMemberInfo, loginWithMobile, MbzEduAuthError } from "@/api/mbzEdu";
 import { usePortalStore } from "@/stores/portal";
-import { STATIC_ACCOUNT, verifyStaticAccount } from "@/views/portal/staticAccount";
 
 /**
- * 登录页（组长维护的骨架页面）。
+ * 登录页（组长维护）。
  *
- * 结构对齐参考站 mbz-edu.cn /login：logo + 登录/注册切换 + 账号/密码 + 社交登录；
+ * 结构对齐参考站 mbz-edu.cn /login：logo + 登录入口 + 手机号/密码 + 社交登录；
  * 视觉对齐 https://www.apple.com.cn/ ：浅灰底 + 白卡 + 胶囊主按钮 + 发丝线输入框。
  *
- * 登录校验：本期后端没有登录接口（AGENTS.md §10 不做鉴权），
- * 先用 staticAccount.ts 里的**前端静态账号**打通链路：
- * 校验通过 -> 记录登录态并进入**登录后工作台 /home**；
+ * 登录校验：走**码帮主学院线上账号体系**（api/mbzEdu.ts -> POST /educenter/member/login），
+ * 不再使用前端静态账号：
+ * 登录成功 -> 保存账号名与 token 到门户登录态 -> 进入**登录后工作台 /home**；
  * 若本次登录是被路由守卫拦下来的（query.redirect 带原目标），登录后回到原目标页；
- * 不通过 -> 提示账号或密码错误。
- * 后端接口就绪后，handleSubmit 改为请求真实接口，静态账号整体删除。
+ * 登录失败 -> 直接展示对方返回的中文提示，停留在登录页。
  *
  * 页面结构边界：登录页挂在门户官网壳里（品牌一致性），
  * 登录后的功能一律在应用壳（左侧导航）里，官网不再承载登录后的功能内容。
@@ -118,22 +117,32 @@ const router = useRouter();
 const route = useRoute();
 const portal = usePortalStore();
 
-const username = ref<string>("");
+const mobile = ref<string>("");
 const password = ref<string>("");
+const submitting = ref<boolean>(false);
 
-function handleSubmit(): void {
-  const account = username.value.trim();
+async function handleSubmit(): Promise<void> {
+  const account = mobile.value.trim();
   if (account.length === 0 || password.value.length === 0) {
-    ElMessage.warning("请输入账号与密码");
+    ElMessage.warning("请输入手机号与密码");
     return;
   }
-  if (!verifyStaticAccount(account, password.value)) {
-    ElMessage.error("账号或密码错误");
+  if (submitting.value) {
     return;
   }
-  portal.login(account);
-  ElMessage.success("登录成功");
-  void router.push(resolveRedirect(route.query.redirect));
+  submitting.value = true;
+  try {
+    const token = await loginWithMobile(account, password.value);
+    const profile = await fetchMemberInfo(token);
+    portal.login(profile?.nickname ?? account, token);
+    ElMessage.success("登录成功");
+    await router.push(resolveRedirect(route.query.redirect));
+  } catch (error) {
+    // 对方接口的 message 已是可直接展示的中文提示；网络异常等统一兜底
+    ElMessage.error(error instanceof MbzEduAuthError ? error.message : "登录失败，请稍后重试");
+  } finally {
+    submitting.value = false;
+  }
 }
 
 /**
@@ -148,10 +157,6 @@ function resolveRedirect(raw: unknown): string {
     return "/home";
   }
   return raw;
-}
-
-function handleRegister(): void {
-  ElMessage.info("注册功能尚未开放，敬请期待");
 }
 
 function handleSocial(name: string): void {
@@ -241,10 +246,6 @@ function handleSocial(name: string): void {
   font-weight: 500;
 }
 
-.portal-sign__dot {
-  color: var(--border);
-}
-
 .portal-sign__form {
   display: flex;
   flex-direction: column;
@@ -315,12 +316,13 @@ function handleSocial(name: string): void {
   background: var(--blue-hover);
 }
 
-.portal-sign__hint {
-  margin: 14px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
+.portal-sign__submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.portal-sign__input:disabled {
   color: var(--ink-3);
-  text-align: center;
 }
 
 .portal-sign__more {
