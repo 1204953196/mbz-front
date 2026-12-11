@@ -5,3 +5,8 @@ config.global.stubs = {
   transition: false,
   "transition-group": false
 };
+
+// jsdom 未实现 window.scrollTo，vue-router 的 scrollBehavior 会调用它。
+if (typeof window !== "undefined") {
+  window.scrollTo = () => {};
+}

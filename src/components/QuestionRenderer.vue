@@ -128,38 +128,107 @@ function handleBlankChange(index: number, value: string): void {
 
 <style scoped>
 .question-renderer__stem {
-  font-size: 15px;
-  line-height: 1.7;
-  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  margin-bottom: 16px;
+  color: var(--ink);
 }
+
 .question-renderer__options {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
+
+.question-renderer__options :deep(.el-checkbox) {
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  align-items: flex-start;
+  transition: border-color var(--duration-base) ease,
+    background-color var(--duration-base) ease, box-shadow var(--duration-base) ease;
+}
+
+@media (hover: hover) {
+  .question-renderer__options :deep(.el-checkbox:hover) {
+    border-color: var(--ink-3);
+  }
+}
+
+.question-renderer__options :deep(.el-checkbox.is-checked) {
+  border-color: var(--blue);
+  background: var(--el-color-primary-light-9);
+}
+
+/* 选项里的原生复选框是隐藏的，焦点环画在整张选项卡上 */
+.question-renderer__options :deep(.el-checkbox:focus-within) {
+  border-color: var(--blue);
+  box-shadow: var(--focus-ring);
+}
+
+.question-renderer__options :deep(.el-checkbox__label) {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: normal;
+  padding-left: 8px;
+}
+
 .question-renderer__code {
-  background: #282c34;
-  color: #abb2bf;
-  padding: 12px;
-  border-radius: 6px;
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--dark);
+  color: var(--ink-invert);
   overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
 }
+
 .question-renderer__blanks {
-  margin-top: 12px;
+  margin-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
+
 .question-renderer__scenario {
-  background: #fdf6ec;
-  border-left: 3px solid #e6a23c;
-  padding: 10px 12px;
-  margin-bottom: 12px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--border);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink);
   white-space: pre-wrap;
 }
+
 .question-renderer__explanation {
-  margin-top: 12px;
-  color: #67c23a;
-  font-size: 13px;
+  margin-top: var(--space-4);
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 640px) {
+  .question-renderer__stem {
+    font-size: 16px;
+  }
+
+  .question-renderer__code {
+    font-size: 12px;
+  }
 }
 </style>

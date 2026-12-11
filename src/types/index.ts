@@ -10,3 +10,5 @@ export * from "./sales";
 export * from "./teaching";
 export * from "./practice";
 export * from "./analytics";
+export * from "./portal";
+export * from "./navigation";
