@@ -64,6 +64,32 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
+    // 应用壳：所有课程（组长）
+    path: "/courses",
+    component: DefaultLayout,
+    children: [
+      {
+        path: "",
+        name: "all-courses",
+        component: () => import("@/views/courses/AllCoursesView.vue"),
+        meta: { title: "所有课程", requiresAuth: true }
+      }
+    ]
+  },
+  {
+    // 应用壳：我的课程（组长）
+    path: "/my-courses",
+    component: DefaultLayout,
+    children: [
+      {
+        path: "",
+        name: "my-courses",
+        component: () => import("@/views/courses/MyCoursesView.vue"),
+        meta: { title: "我的课程", requiresAuth: true }
+      }
+    ]
+  },
+  {
     // 应用壳：对话页（营销 / 答疑双标签）
     path: "/chat",
     component: DefaultLayout,

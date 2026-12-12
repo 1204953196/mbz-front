@@ -141,6 +141,18 @@ describe("PortalLoginView", () => {
     expect(usePortalStore().account).toBe("13800000000");
   });
 
+  it("会员昵称为空串时回退到手机号（否则登录成功后又被守卫弹回登录页）", async () => {
+    loginMock.mockResolvedValue("token-xyz");
+    memberMock.mockResolvedValue({ nickname: "" });
+
+    const { wrapper, router } = await mountLogin();
+    await submit(wrapper, "13800000000", "secret");
+
+    expect(usePortalStore().account).toBe("13800000000");
+    expect(usePortalStore().isLoggedIn).toBe(true);
+    expect(router.currentRoute.value.path).toBe("/home");
+  });
+
   it("带 redirect 时登录后回到原目标页", async () => {
     loginMock.mockResolvedValue("token-xyz");
 
