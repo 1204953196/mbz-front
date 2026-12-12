@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ElementPlus from "element-plus";
@@ -8,6 +8,19 @@ import { appNavGroups, appNavItems, publicNavItems } from "@/config/navigation";
 import { coveredFeatureRefs, featureDomains } from "@/config/features";
 import appRouter from "@/router";
 import WorkspaceHomeView from "@/views/workspace/WorkspaceHomeView.vue";
+
+/**
+ * 工作台会拉取推荐课程（api/mbzEdu.ts），测试一律 mock，**不真实请求 mbz-edu.cn**。
+ */
+vi.mock("@/api/mbzEdu", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/mbzEdu")>();
+  return {
+    ...actual,
+    fetchFrontCourseList: vi
+      .fn()
+      .mockResolvedValue({ current: 1, size: 6, total: 0, pages: 0, items: [] })
+  };
+});
 
 /**
  * 页面结构单一数据源的自检（组长维护）：
@@ -26,12 +39,15 @@ describe("应用导航配置", () => {
   it("导航按四个分组组织，覆盖全部功能页", () => {
     expect(appNavGroups.map((group) => group.key)).toEqual([
       "workspace",
+      "courses",
       "chat",
       "practice",
       "analytics"
     ]);
     const paths = appNavItems.map((item) => item.path);
     expect(paths).toContain("/home");
+    expect(paths).toContain("/courses");
+    expect(paths).toContain("/my-courses");
     expect(paths).toContain("/chat");
     expect(paths).toContain("/practice");
     expect(paths).toContain("/exam");
@@ -104,7 +120,14 @@ describe("功能目录（需求覆盖）", () => {
       global: { plugins: [ElementPlus, router] }
     });
     const labels = wrapper.findAll(".workspace-entry__title").map((item) => item.text());
-    expect(labels).toEqual(["答疑助教", "自主练习", "章节考试", "学情看板"]);
+    expect(labels).toEqual([
+      "所有课程",
+      "我的课程",
+      "答疑助教",
+      "自主练习",
+      "章节考试",
+      "学情看板"
+    ]);
   });
 
   it("每个功能条目都有标题、说明与页面入口", () => {

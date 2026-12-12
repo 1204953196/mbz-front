@@ -39,7 +39,7 @@
 
       <div class="app-shell__session">
         <template v-if="portal.isLoggedIn">
-          <span class="app-shell__session-user">{{ portal.account }}</span>
+          <span class="app-shell__session-user">{{ portal.displayName }}</span>
           <a class="app-shell__session-link" href="#" @click.prevent="handleLogout">退出登录</a>
         </template>
         <template v-else>
@@ -70,9 +70,11 @@ import { computed, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
+  Collection,
   EditPen,
   HomeFilled,
   Lock,
+  Notebook,
   Reading,
   Tickets,
   TrendCharts
@@ -102,6 +104,8 @@ const portal = usePortalStore();
 /** 图标名 → 组件（避免在配置里存组件实例，保持配置可序列化） */
 const ICONS: Record<string, Component> = {
   HomeFilled,
+  Collection,
+  Notebook,
   Reading,
   EditPen,
   Tickets,
@@ -120,6 +124,12 @@ const pageTitle = computed(() => (route.meta.title as string | undefined) ?? "�
 const scopeText = computed(() => {
   if (route.path === "/home") {
     return "需求功能全景 · 入口总览";
+  }
+  if (route.path === "/courses") {
+    return "平台在售课程";
+  }
+  if (route.path === "/my-courses") {
+    return "已购课程";
   }
   if (route.path === "/chat") {
     return "答疑助教";
