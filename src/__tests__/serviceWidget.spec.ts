@@ -109,6 +109,38 @@ describe("ServiceWidget（门户营销助手）", () => {
     expect(wrapper.text()).toContain("适合零基础");
   });
 
+  it("空态把开场问题放进欢迎语，有消息后不再展示", async () => {
+    postMock.mockResolvedValue(reply("适合零基础"));
+    const { wrapper } = await mountWidget();
+    await wrapper.find(".service-entry").trigger("click");
+    expect(wrapper.find(".service-welcome").exists()).toBe(true);
+    expect(wrapper.findAll(".service-panel__starter")).toHaveLength(3);
+
+    await wrapper.findAll(".service-panel__starter")[0].trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".service-welcome").exists()).toBe(false);
+    expect(wrapper.findAll(".service-panel__starter")).toHaveLength(0);
+  });
+
+  it("发送中在消息流末尾展示正在回复，收到回复后消失", async () => {
+    let resolveReply: (value: Record<string, unknown>) => void = () => {};
+    postMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveReply = resolve;
+      })
+    );
+    const { wrapper } = await mountWidget();
+    await wrapper.find(".service-entry").trigger("click");
+    await wrapper.findAll(".service-panel__starter")[0].trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find(".service-panel__note").text()).toContain("正在回复");
+    resolveReply(reply("适合零基础"));
+    await flushPromises();
+    expect(wrapper.find(".service-panel__note").exists()).toBe(false);
+    expect(wrapper.text()).toContain("适合零基础");
+  });
+
   it("请求失败时给出重试入口，重试成功后展示回复", async () => {
     postMock.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce(reply("报名后填写报到信息"));
     const { wrapper } = await mountWidget();

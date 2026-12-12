@@ -84,7 +84,7 @@
   /* ---------- 版式 ---------- */
   --container: 1200px;
   --container-nav: 980px;
-  --nav-height: 48px;
+  --nav-height: 64px;
   --font-sans: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont,
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas,
