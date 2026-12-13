@@ -28,8 +28,8 @@
         <template #title>
           <span class="result-panel__title">
             第 {{ index + 1 }} 题
-            <el-tag :type="result.isCorrect ? 'success' : 'danger'" size="small" effect="light">
-              {{ result.isCorrect ? "正确" : "错误" }}
+            <el-tag :type="result.isCorrect ? 'success' : result.score === 0.5 ? 'warning' : 'danger'" size="small" effect="light">
+              {{ result.isCorrect ? "正确" : result.score === 0.5 ? "部分正确" : "错误" }}
             </el-tag>
             <span class="result-panel__score">{{ result.score }} 分</span>
           </span>
