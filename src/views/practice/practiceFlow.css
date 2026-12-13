@@ -41,11 +41,12 @@ small,.hint { font-size:13px; color:var(--ink-3); }
 .mobile-progress { display:none; }
 .review-filter { margin-bottom:8px; }
 .review-levels { margin:-2px 0 10px; }
-.review-title { display:flex; align-items:center; width:100%; min-width:0; gap:10px; }
-.review-title > span:not(.level) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.review-title .level, .review-title .result-status { flex:none; }
+.review-title { display:flex; align-items:center; width:100%; min-width:0; gap:10px; overflow:hidden; }
+/* 题干占剩余宽度并截断；状态标签、得分、箭头保持固定宽度，避免把右侧挤出去。 */
+.review-title > span:not(.level):not(.result-status) { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.review-title .level, .review-title .result-status, .review-title em { flex:0 0 auto; }
 .review-title b { font-size:13px; color:var(--ink-3); font-weight:500; }
-.review-title em { font-style:normal; font-size:13px; background:var(--wash); color:var(--accent); border-radius:7px; padding:3px 8px; }
+.review-title em { min-width:52px; font-style:normal; text-align:right; font-size:13px; background:var(--wash); color:var(--accent); border-radius:7px; padding:3px 8px; }
 .review-title .missed { color:var(--red-ink); background:color-mix(in srgb,var(--red) 7%,white); }
 .question-card :deep(.question-renderer__options .el-checkbox__input) { margin-top:4px; }
 .practice-flow :deep(.el-checkbox__input.is-checked .el-checkbox__inner) { background:var(--action); border-color:var(--action); }
@@ -230,7 +231,8 @@ h1 { font-size:clamp(22px,1.8vw,26px); letter-spacing:-.02em; line-height:1.35; 
 .review-score { padding:14px 18px; background:var(--wash); border-radius:12px; margin:10px 0 16px; }
 .review-score b { font-size:18px; color:var(--accent); }
 .practice-flow :deep(.review-dialog) { border-radius:var(--radius-card); padding:24px; }
-.practice-flow :deep(.el-collapse-item__header) { height:auto; min-height:54px; padding:10px; line-height:1.6; text-align:left; }
+.practice-flow :deep(.review-dialog .el-dialog__body) { overflow-x:hidden; }
+.practice-flow :deep(.el-collapse-item__header) { height:auto; min-height:54px; padding:10px; line-height:1.6; text-align:left; overflow:hidden; }
 .practice-flow :deep(.el-collapse-item__content) { padding-inline:12px; }
 .practice-flow :deep(.review-dialog .el-textarea__inner) { -webkit-text-fill-color:var(--ink-2); }
 .practice-flow :deep(.review-dialog .el-checkbox__label) { color:var(--ink-2); }
