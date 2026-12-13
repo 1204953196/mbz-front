@@ -43,11 +43,11 @@ small,.hint { font-size:13px; color:var(--ink-3); }
 .review-levels { margin:-2px 0 10px; }
 /* 用固定列布局：题干列吃掉剩余宽度并截断，其余列保持自身宽度，右侧永远不被挤出。 */
 .review-title {
-  display:grid; grid-template-columns:auto minmax(0,1fr) auto auto;
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto;
   align-items:center; flex:1 1 auto; min-width:0; gap:10px; overflow:hidden;
 }
 .review-title > * { min-width:0; white-space:nowrap; }
-.review-title > span:not(.level):not(.result-status) { overflow:hidden; text-overflow:ellipsis; }
+.review-title > span:not(.level):not(.result-status):not(.type-chip) { overflow:hidden; text-overflow:ellipsis; }
 .review-title b { font-size:13px; color:var(--ink-3); font-weight:500; }
 .review-title em { min-width:52px; font-style:normal; text-align:right; font-size:13px; background:var(--wash); color:var(--accent); border-radius:7px; padding:3px 8px; }
 .review-title .missed { color:var(--red-ink); background:color-mix(in srgb,var(--red) 7%,white); }

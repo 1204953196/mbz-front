@@ -138,8 +138,7 @@
               :key="question.questionId" class="panel question-card">
               <header class="inline">
                 <strong>第 {{ index + 1 }} 题</strong>
-                <span class="type-chip">{{ typeLabels[question.questionType] }}</span>
-                <span v-if="question.difficulty && question.difficulty !== '未知'" class="level">{{ question.difficulty }}</span>
+                <span class="type-chip">{{ typeDifficulty(question) }}</span>
                 <el-icon v-if="hasAnswer(answers[question.questionId])" aria-label="已答"><CircleCheckFilled /></el-icon>
               </header>
               <p v-if="question.reviewDegraded" class="hint">本题未完成独立核题。</p>
@@ -193,11 +192,11 @@
               <div class="result-question__meta">
                 <strong>第 {{ item.index + 1 }} 题</strong>
                 <span class="meta-sep" aria-hidden="true">·</span>
-                <span>{{ typeLabels[item.question.questionType] }}</span>
+                <span class="type-chip">{{ typeDifficulty(item.question) }}</span>
               </div>
               <div class="result-question__verdict">
                 <el-tag class="result-status" :type="statusOf(item).type" effect="light" round>
-                  {{ difficultyTag(item) }}
+                  {{ statusOf(item).label }}
                 </el-tag>
                 <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
               </div>
@@ -260,8 +259,9 @@
               <span class="review-title">
                 <b>第 {{ item.index + 1 }} 题</b>
                 <span>{{ item.question.stem }}</span>
+                <span class="type-chip">{{ typeDifficulty(item.question) }}</span>
                 <el-tag class="result-status" size="small" :type="statusOf(item).type" effect="light" round>
-                  {{ difficultyTag(item) }}
+                  {{ statusOf(item).label }}
                 </el-tag>
                 <em :class="{ missed: statusOf(item).tone === 'wrong' || statusOf(item).tone === 'skipped' }">{{ item.grade?.score ?? 0 }} 分</em>
               </span>
@@ -500,11 +500,11 @@ function statusOf(item: { grade?: GradeResult; answer?: AnswerValue | null }): {
   return { label: "回答错误", type: "danger", tone: "wrong" };
 }
 
-/** 难度与判分结果合并成一个标签，避免两个彩色标签并排占宽。 */
-function difficultyTag(item: { question: Question; grade?: GradeResult; answer?: AnswerValue | null }): string {
-  const label = statusOf(item).label;
-  const level = item.question.difficulty;
-  return level && level !== "未知" ? level + " · " + label : label;
+/** 题型与难度合并成一个标签，避免两个标签并排占宽。 */
+function typeDifficulty(question: Question): string {
+  const label = typeLabels[question.questionType];
+  const level = question.difficulty;
+  return level && level !== "未知" ? label + " · " + level : label;
 }
 
 function showFeedback(item: { grade?: GradeResult }): boolean {
