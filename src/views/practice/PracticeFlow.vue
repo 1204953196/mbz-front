@@ -122,7 +122,7 @@
             <el-button class="primary-action" type="primary" :loading="busy" :disabled="!canStart" @click="start">
               {{ busy ? pendingLabel : isExam ? "生成试卷" : "生成练习" }}<el-icon v-if="!busy"><Right /></el-icon>
             </el-button>
-            <el-button class="continue" :disabled="busy" @click="continuePaper">
+            <el-button v-if="hasUnfinished" class="continue" :disabled="busy" @click="continuePaper">
               <el-icon><RefreshLeft /></el-icon>继续未交卷{{ noun }}
             </el-button>
           </aside>
@@ -135,7 +135,7 @@
               <header class="inline">
                 <strong>第 {{ index + 1 }} 题</strong>
                 <span>{{ typeLabels[question.questionType] }}</span>
-                <span class="level">{{ question.difficulty || "未知" }}</span>
+                <span v-if="question.difficulty && question.difficulty !== '未知'" class="level">{{ question.difficulty }}</span>
                 <el-icon v-if="hasAnswer(answers[question.questionId])" aria-label="已答"><CircleCheckFilled /></el-icon>
               </header>
               <p v-if="question.reviewDegraded" class="hint">本题未完成独立核题。</p>
@@ -211,7 +211,8 @@
               <span class="review-title">
                 <b>第 {{ item.index + 1 }} 题</b>
                 <span>{{ item.question.stem }}</span>
-                <span class="level">{{ item.question.difficulty || "未知" }}</span>
+                <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
+                <span v-if="!hasAnswer(item.answer)" class="level">未作答</span>
                 <em :class="{ missed: !item.grade?.isCorrect }">{{ item.grade?.score ?? 0 }} 分</em>
               </span>
             </template>
@@ -234,7 +235,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import StudyLandscape from "./StudyLandscape.vue";
 import { ArrowRight, Calendar, Check, CircleCheckFilled, Clock, Collection, DataAnalysis, Document,
   DocumentChecked, EditPen, Reading, RefreshLeft, Right } from "@element-plus/icons-vue";
-import { ElMessageBox } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { ApiError, ErrorCode } from "@/api/http";
 
 import { practiceApi } from "@/api/practice";
@@ -283,6 +284,7 @@ const availableDurations = ref<Record<string, number>>({});
 const selected = ref<string[]>([]);
 const busy = ref(false);
 const confirming = ref(false);
+const hasUnfinished = ref(true);
 const pendingLabel = ref("");
 const error = ref("");
 const practiceId = ref("");
@@ -322,14 +324,14 @@ const onlyMissed = ref(false);
 const difficultyDistribution = ref<Record<string, number>>({});
 const difficultySummary = computed(() =>
   Object.entries(difficultyDistribution.value)
-    .filter(([, count]) => count > 0)
+    .filter(([level, count]) => count > 0 && level !== "未知")
     .map(([level, count]) => level + " " + count)
     .join(" · ")
 );
 const reviewDifficultySummary = computed(() => {
   const distribution = review.value?.difficultyDistribution ?? {};
   return Object.entries(distribution)
-    .filter(([, count]) => count > 0)
+    .filter(([level, count]) => count > 0 && level !== "未知")
     .map(([level, count]) => level + " " + count)
     .join(" · ");
 });
@@ -426,6 +428,7 @@ async function run(label: string, work: () => Promise<void>): Promise<void> {
     } else {
       error.value = message;
     }
+    ElMessage.error(error.value);
   } finally { busy.value = false; }
 }
 
@@ -552,6 +555,7 @@ async function continuePaper(): Promise<void> {
   await run("正在查找未交卷试卷，请稍候", async () => {
     if (!await resumeCurrent()) throw new Error("暂未找到可继续的试卷");
   });
+  if (error.value.includes("暂未找到")) hasUnfinished.value = false;
 }
 async function submit(): Promise<void> {
   if (busy.value || confirming.value || !practiceId.value) return;
@@ -599,6 +603,7 @@ async function submit(): Promise<void> {
     clearDrafts(submittedDraft);
     if (submittedDraft !== activeDraft) return;
     activeDraft = "";
+    hasUnfinished.value = false;
     phase.value = "result";
   });
 }
