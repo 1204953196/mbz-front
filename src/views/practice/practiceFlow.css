@@ -120,7 +120,12 @@ h1 { font-size:clamp(22px,1.8vw,26px); letter-spacing:-.02em; line-height:1.35; 
   padding:8px 12px; border-radius:9px; border:1px solid var(--border-soft); color:var(--ink);
   gap:10px; font-size:13px; white-space:normal; line-height:1.5; transition:background .16s;
 }
-.video-list :deep(.el-checkbox__label) { display:flex; align-items:center; flex:1; padding:0; gap:10px; color:inherit; min-width:0; line-height:inherit; }
+/* 序号列固定宽度，保证所有知识点标题从同一 x 坐标开始。 */
+.video-list :deep(.el-checkbox__label) {
+  display:grid; grid-template-columns:20px minmax(0,1fr) auto;
+  align-items:center; flex:1; padding:0; gap:10px; color:inherit; min-width:0; line-height:inherit;
+}
+.video-list :deep(.ordinal) { width:20px; text-align:left; }
 .video-list :deep(.el-checkbox__inner) { width:16px; height:16px; border-radius:5px; }
 .video-list :deep(.el-checkbox__inner::after) { top:2px; left:5px; width:4px; height:8px; }
 .video-list :deep(.el-checkbox:not(.is-disabled):hover),.video-list :deep(.el-checkbox:focus-within) { border-color:var(--line); background:var(--wash); }
@@ -133,7 +138,7 @@ h1 { font-size:clamp(22px,1.8vw,26px); letter-spacing:-.02em; line-height:1.35; 
 }
 .video-list :deep(.el-checkbox.is-checked .el-checkbox__label) { color:var(--accent); }
 .ordinal::before { content:attr(data-index); }
-.ordinal { color:var(--ink-3); font:500 11px var(--font-mono); }
+.ordinal { color:var(--ink-3); font:500 11px var(--font-mono); font-variant-numeric:tabular-nums; }
 .material-list .ordinal { background:var(--wash); padding:6px; color:var(--accent); border-radius:6px; }
 .video-list small,.material-list .el-icon { display:flex; align-items:center; gap:5px; margin-left:auto; white-space:nowrap; font-size:11px; font-variant-numeric:tabular-nums; }
 .material-list .el-icon { color:var(--accent); font-size:17px; }
@@ -256,6 +261,7 @@ h1 { font-size:clamp(22px,1.8vw,26px); letter-spacing:-.02em; line-height:1.35; 
   .practice-flow { --pad:18px; }
   .setup-grid,.paper-layout { grid-template-columns:minmax(0,1fr) 260px; }
   .video-list .ordinal { display:none; }
+  .video-list :deep(.el-checkbox__label) { grid-template-columns:minmax(0,1fr) auto; }
   .intro { max-width:53%; }
   .art { width:68%; }
 }
@@ -297,7 +303,7 @@ h1 { font-size:clamp(22px,1.8vw,26px); letter-spacing:-.02em; line-height:1.35; 
   .art { mask-image:linear-gradient(105deg,transparent 16%,rgb(0 0 0 / 12%) 37%,black 72%); }
   .study-tabs :deep(.el-tabs__item) { font-size:13px; padding:0 11px!important; }
   .video-list :deep(.el-checkbox),.material-list li { padding:10px; gap:9px; }
-  .video-list :deep(.el-checkbox__label) { flex-direction:column; align-items:flex-start; gap:4px; }
+  .video-list :deep(.el-checkbox__label) { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
   .video-list small { margin:0; }
   .video-list :deep(.el-checkbox) { align-items:flex-start; }
   .video-list :deep(.el-checkbox__input) { margin-top:3px; }
