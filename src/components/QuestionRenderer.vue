@@ -128,11 +128,11 @@ function handleBlankChange(index: number, value: string): void {
 
 <style scoped>
 .question-renderer__stem {
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 1.6;
-  letter-spacing: -0.01em;
-  margin-bottom: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+  margin-bottom: 14px;
   color: var(--ink);
 }
 
@@ -144,11 +144,11 @@ function handleBlankChange(index: number, value: string): void {
 
 .question-renderer__options :deep(.el-checkbox) {
   height: auto;
-  min-height: 44px;
+  min-height: 40px;
   margin: 0;
   padding: 10px 14px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
+  border-radius: 8px;
   background: var(--surface);
   align-items: flex-start;
   transition: border-color var(--duration-base) ease,
@@ -173,7 +173,7 @@ function handleBlankChange(index: number, value: string): void {
 }
 
 .question-renderer__options :deep(.el-checkbox__label) {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--ink);
   white-space: normal;
@@ -205,8 +205,8 @@ function handleBlankChange(index: number, value: string): void {
   border-left: 3px solid var(--border);
   padding: 12px 14px;
   margin-bottom: 14px;
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
-  font-size: 15px;
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--ink);
   white-space: pre-wrap;
@@ -217,14 +217,14 @@ function handleBlankChange(index: number, value: string): void {
   padding-top: 14px;
   border-top: 1px solid var(--border-soft);
   color: var(--ink-2);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 640px) {
   .question-renderer__stem {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .question-renderer__code {

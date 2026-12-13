@@ -130,6 +130,10 @@
 
         <div v-else-if="phase === 'paper'" class="paper-layout">
           <div class="questions">
+            <div v-if="busy" class="grading-banner" role="status">
+              <el-icon class="is-loading"><Loading /></el-icon>
+              {{ pendingLabel }}
+            </div>
             <article v-for="(question, index) in publicQuestions" :id="'question-' + question.questionId"
               :key="question.questionId" class="panel question-card">
               <header class="inline">
@@ -251,7 +255,7 @@ import { isAxiosError } from "axios";
 import { computed, onMounted, ref, watch } from "vue";
 import StudyLandscape from "./StudyLandscape.vue";
 import { ArrowRight, Calendar, Check, CircleCheckFilled, Clock, Collection, DataAnalysis, Document,
-  DocumentChecked, EditPen, Reading, RefreshLeft, Right } from "@element-plus/icons-vue";
+  DocumentChecked, EditPen, Loading, Reading, RefreshLeft, Right } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
 import { ApiError, ErrorCode } from "@/api/http";
 
