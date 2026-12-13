@@ -138,7 +138,7 @@
               :key="question.questionId" class="panel question-card">
               <header class="inline">
                 <strong>第 {{ index + 1 }} 题</strong>
-                <span>{{ typeLabels[question.questionType] }}</span>
+                <span class="type-chip">{{ typeLabels[question.questionType] }}</span>
                 <span v-if="question.difficulty && question.difficulty !== '未知'" class="level">{{ question.difficulty }}</span>
                 <el-icon v-if="hasAnswer(answers[question.questionId])" aria-label="已答"><CircleCheckFilled /></el-icon>
               </header>
@@ -169,28 +169,50 @@
         <section v-else-if="result" class="results">
           <div class="panel results-head">
             <div class="inline spread">
-              <h2>成绩概览</h2>
+              <h2 class="results-heading">
+                <span class="results-heading__icon" aria-hidden="true"><el-icon><Trophy /></el-icon></span>
+                成绩概览
+              </h2>
               <el-button @click="resetPaper">返回选课</el-button>
             </div>
-            <p v-if="difficultySummary" class="hint">难度分布：{{ difficultySummary }}</p>
+            <div v-if="difficultyParts.length" class="difficulty-chips">
+              <span class="difficulty-chips__label">难度分布</span>
+              <span v-for="part in difficultyParts" :key="part.level" class="difficulty-chip" :data-level="part.level">
+                {{ part.level }}<b>{{ part.count }}</b>
+              </span>
+            </div>
             <ResultPanel class="summary-only" :results="readableResults" :total-score="result.totalScore"
               :full-score="result.fullScore" :correct-count="result.correctCount" :question-count="result.questionCount" />
           </div>
           <el-alert v-if="resultItems.some(item => item.question.reviewDegraded)" type="warning" :closable="false"
             title="部分题目只完成了程序校验" show-icon />
-          <article v-for="item in resultItems" :key="item.question.questionId" class="panel question-card result-question">
+          <article v-for="item in resultItems" :key="item.question.questionId"
+            class="panel question-card result-question"
+            :class="'result-question--' + statusOf(item).tone">
             <header class="inline">
               <strong>第 {{ item.index + 1 }} 题</strong>
-              <span>{{ typeLabels[item.question.questionType] }}</span>
+              <span class="type-chip">{{ typeLabels[item.question.questionType] }}</span>
               <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
-              <span v-if="!hasAnswer(item.answer)" class="level">未作答</span>
+              <el-tag class="result-status" :type="statusOf(item).type" effect="light" round>
+                {{ statusOf(item).label }}
+              </el-tag>
               <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
             </header>
             <p v-if="item.question.reviewDegraded" class="hint">本题出卷时未完成独立核题。</p>
-            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly />
-            <p v-if="item.grade?.feedback" class="result-question__feedback">{{ item.grade.feedback }}</p>
-            <p v-if="item.grade?.reference" class="hint">参考答案：{{ item.grade.reference }}</p>
-            <p v-if="item.grade?.explanation" class="hint">解析：{{ item.grade.explanation }}</p>
+            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly
+              :review="reviewState(item.question, item.answer, item.rawGrade)" />
+            <div v-if="showFeedback(item)" class="result-note result-note--ai">
+              <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
+              <p>{{ item.grade?.feedback }}</p>
+            </div>
+            <div v-if="item.grade?.reference" class="result-note result-note--answer">
+              <span class="result-note__label"><el-icon><CircleCheckFilled /></el-icon>参考答案</span>
+              <p>{{ item.grade.reference }}</p>
+            </div>
+            <div v-if="item.grade?.explanation" class="result-note result-note--explain">
+              <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
+              <p>{{ item.grade.explanation }}</p>
+            </div>
           </article>
         </section>
       </el-tab-pane>
@@ -233,16 +255,27 @@
                 <b>第 {{ item.index + 1 }} 题</b>
                 <span>{{ item.question.stem }}</span>
                 <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
-                <span v-if="!hasAnswer(item.answer)" class="level">未作答</span>
-                <em :class="{ missed: !item.grade?.isCorrect }">{{ item.grade?.score ?? 0 }} 分</em>
+                <el-tag class="result-status" size="small" :type="statusOf(item).type" effect="light" round>
+                  {{ statusOf(item).label }}
+                </el-tag>
+                <em :class="{ missed: statusOf(item).tone === 'wrong' || statusOf(item).tone === 'skipped' }">{{ item.grade?.score ?? 0 }} 分</em>
               </span>
             </template>
             <p v-if="item.question.reviewDegraded" class="hint">本题出卷时未完成独立核题。</p>
-            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly />
-            <p v-if="!hasAnswer(item.answer)" class="hint">未作答</p>
-            <p v-if="item.grade?.feedback">{{ item.grade.feedback }}</p>
-            <p v-if="item.grade?.reference" class="hint">参考答案：{{ item.grade.reference }}</p>
-            <p v-if="item.grade?.explanation" class="hint">解析：{{ item.grade.explanation }}</p>
+            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly
+              :review="reviewState(item.question, item.answer, item.rawGrade)" />
+            <div v-if="showFeedback(item)" class="result-note result-note--ai">
+              <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
+              <p>{{ item.grade?.feedback }}</p>
+            </div>
+            <div v-if="item.grade?.reference" class="result-note result-note--answer">
+              <span class="result-note__label"><el-icon><CircleCheckFilled /></el-icon>参考答案</span>
+              <p>{{ item.grade.reference }}</p>
+            </div>
+            <div v-if="item.grade?.explanation" class="result-note result-note--explain">
+              <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
+              <p>{{ item.grade.explanation }}</p>
+            </div>
           </el-collapse-item>
         </el-collapse>
       </template>
@@ -254,8 +287,8 @@
 import { isAxiosError } from "axios";
 import { computed, onMounted, ref, watch } from "vue";
 import StudyLandscape from "./StudyLandscape.vue";
-import { ArrowRight, Calendar, Check, CircleCheckFilled, Clock, Collection, DataAnalysis, Document,
-  DocumentChecked, EditPen, Loading, Reading, RefreshLeft, Right } from "@element-plus/icons-vue";
+import { ArrowRight, Calendar, ChatLineSquare, Check, CircleCheckFilled, Clock, Collection, DataAnalysis,
+  Document, DocumentChecked, EditPen, Loading, Reading, RefreshLeft, Right, Trophy } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
 import { ApiError, ErrorCode } from "@/api/http";
 
@@ -265,7 +298,7 @@ import QuestionRenderer from "@/components/QuestionRenderer.vue";
 import ResultPanel from "@/components/ResultPanel.vue";
 import { usePortalStore } from "@/stores/portal";
 import { usePracticeStore } from "@/stores/practice";
-import type { AnswerValue, Question } from "@/types";
+import type { AnswerValue, GradeResult, Question } from "@/types";
 import type {
   PracticeDetailResponse, PracticeHistoryResponse, PracticeStartResponse, PracticeSubmitResponse
 } from "@/types/practice";
@@ -343,11 +376,13 @@ const review = ref<PracticeDetailResponse>();
 const reviewVisible = ref(false);
 const onlyMissed = ref(false);
 const difficultyDistribution = ref<Record<string, number>>({});
-const difficultySummary = computed(() =>
+const difficultyParts = computed(() =>
   Object.entries(difficultyDistribution.value)
     .filter(([level, count]) => count > 0 && level !== "未知")
-    .map(([level, count]) => level + " " + count)
-    .join(" · ")
+    .map(([level, count]) => ({ level, count }))
+);
+const difficultySummary = computed(() =>
+  difficultyParts.value.map(part => part.level + " " + part.count).join(" · ")
 );
 const reviewDifficultySummary = computed(() => {
   const distribution = review.value?.difficultyDistribution ?? {};
@@ -399,17 +434,24 @@ const readableResults = computed(() => (result.value?.results ?? []).map(grade =
   readableGrade(grade, questions.value.find(question => question.questionId === grade.questionId))
 ));
 const resultItems = computed(() => questions.value.map((question, index) => {
-  const grade = result.value?.results.find(item => item.questionId === question.questionId);
+  const rawGrade = result.value?.results.find(item => item.questionId === question.questionId);
   return {
     index,
     question,
     answer: answers.value[question.questionId] ?? null,
-    grade: grade ? readableGrade(grade, question) : undefined
+    grade: rawGrade ? readableGrade(rawGrade, question) : undefined,
+    rawGrade
   };
 }));
 const reviewItems = computed(() => (review.value?.questions ?? []).map((question, index) => {
   const row = review.value?.answers.find(answer => answer.questionId === question.questionId);
-  return { index, question, answer: row?.answer ?? null, grade: row ? readableGrade(row, question) : undefined };
+  return {
+    index,
+    question,
+    answer: row?.answer ?? null,
+    grade: row ? readableGrade(row, question) : undefined,
+    rawGrade: row
+  };
 }));
 
 const missedItems = computed(() => reviewItems.value.filter(item => !item.grade?.isCorrect));
@@ -435,6 +477,47 @@ function revealQuestion(id: string): void { document.getElementById("question-" 
 function hasAnswer(value?: AnswerValue | null): boolean {
   if (typeof value === "string") return !!value.trim();
   return Array.isArray(value) && value.some(item => typeof item === "number" || !!item.trim());
+}
+
+/** 客观题判分反馈只有固定短语，用状态标签表达，正文不再重复一遍。 */
+const GENERIC_FEEDBACK = new Set(["回答正确", "回答错误", "未作答", "批改未完成，请重新提交"]);
+function statusOf(item: { grade?: GradeResult; answer?: AnswerValue | null }): {
+  label: string;
+  type: "success" | "warning" | "danger" | "info";
+  tone: "correct" | "partial" | "wrong" | "skipped";
+} {
+  if (!item.grade) return { label: "未批改", type: "info", tone: "skipped" };
+  if (!hasAnswer(item.answer)) return { label: "未作答", type: "info", tone: "skipped" };
+  if (item.grade.isCorrect) return { label: "回答正确", type: "success", tone: "correct" };
+  if (item.grade.score > 0) return { label: "部分正确", type: "warning", tone: "partial" };
+  return { label: "回答错误", type: "danger", tone: "wrong" };
+}
+
+function showFeedback(item: { grade?: GradeResult }): boolean {
+  const text = item.grade?.feedback?.trim();
+  return !!text && !GENERIC_FEEDBACK.has(text);
+}
+
+/** 发卷时题面不返回答案，正确下标优先取题面，其次解析判分器返回的 JSON。 */
+function referenceIndexes(question: Question, grade?: GradeResult): number[] {
+  if (question.referenceAnswer?.indexes?.length) return question.referenceAnswer.indexes;
+  if (!grade?.reference) return [];
+  try {
+    return (JSON.parse(grade.reference) as { indexes?: number[] }).indexes ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** 回顾态交给公共渲染组件：正确选项标绿、学生错选的选项标红。 */
+function reviewState(question: Question, answer?: AnswerValue | null, grade?: GradeResult): {
+  selected: number[];
+  correct: number[];
+  answered: boolean;
+} {
+  const selected = Array.isArray(answer) && answer.every(item => typeof item === "number")
+    ? [...answer] as number[] : [];
+  return { selected, correct: referenceIndexes(question, grade), answered: hasAnswer(answer) };
 }
 function formatDate(value?: string | null): string { return value ? new Date(value).toLocaleString("zh-CN") : "—"; }
 

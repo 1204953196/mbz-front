@@ -14,26 +14,43 @@
         v-for="(option, index) in question.options ?? []"
         :key="option.label + index"
         :value="index"
+        :class="optionClass(index)"
       >
         {{ option.label }}. {{ option.text }}
+        <span v-if="review" class="question-renderer__option-mark" aria-hidden="true">
+          <el-icon v-if="review.correct.includes(index)"><CircleCheckFilled /></el-icon>
+          <el-icon v-else-if="review.selected.includes(index)"><CircleCloseFilled /></el-icon>
+        </span>
       </el-checkbox>
     </el-checkbox-group>
 
     <!-- 论述题（short_answer） -->
-    <el-input
-      v-else-if="branch === 'essay'"
-      :model-value="textAnswer"
-      type="textarea"
-      :rows="4"
-      :disabled="readonly"
-      placeholder="请作答"
-      @update:model-value="handleTextChange"
-    />
+    <template v-else-if="branch === 'essay'">
+      <div v-if="showAnswerBlock" class="question-renderer__answer" :class="{ 'is-empty': !textAnswer.trim() }">
+        <span class="question-renderer__answer-label"><el-icon><EditPen /></el-icon>你的作答</span>
+        <p>{{ textAnswer.trim() || "未作答" }}</p>
+      </div>
+      <el-input
+        v-else
+        :model-value="textAnswer"
+        type="textarea"
+        :rows="4"
+        :disabled="readonly"
+        placeholder="请作答"
+        @update:model-value="handleTextChange"
+      />
+    </template>
 
     <!-- 代码填空（code_fill） -->
     <template v-else-if="branch === 'code'">
       <pre class="question-renderer__code">{{ question.code ?? "" }}</pre>
-      <div class="question-renderer__blanks">
+      <div v-if="showAnswerBlock" class="question-renderer__blank-answers">
+        <div v-for="(_, index) in question.blanks ?? []" :key="`blank-${index}`">
+          <small>第 {{ index + 1 }} 空</small>
+          <code :class="{ 'is-empty': !(blankAnswers[index] ?? '').trim() }">{{ (blankAnswers[index] ?? '').trim() || "未作答" }}</code>
+        </div>
+      </div>
+      <div v-else class="question-renderer__blanks">
         <el-input
           v-for="(_, index) in question.blanks ?? []"
           :key="`blank-${index}`"
@@ -48,7 +65,12 @@
     <!-- 场景题（scenario） -->
     <template v-else-if="branch === 'scenario'">
       <div class="question-renderer__scenario">{{ question.scenario ?? "" }}</div>
+      <div v-if="showAnswerBlock" class="question-renderer__answer" :class="{ 'is-empty': !textAnswer.trim() }">
+        <span class="question-renderer__answer-label"><el-icon><EditPen /></el-icon>你的作答</span>
+        <p>{{ textAnswer.trim() || "未作答" }}</p>
+      </div>
       <el-input
+        v-else
         :model-value="textAnswer"
         type="textarea"
         :rows="4"
@@ -66,6 +88,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { CircleCheckFilled, CircleCloseFilled, EditPen } from "@element-plus/icons-vue";
 
 import { QUESTION_TYPE_BRANCH } from "@/types";
 import type { AnswerValue, Question } from "@/types";
@@ -77,17 +100,29 @@ import type { AnswerValue, Question } from "@/types";
  * 页面禁止自行判断 questionType === "indefinite" 之类的分支名。
  * 接口值只有 multi_choice / short_answer / code_fill / scenario。
  */
+interface ReviewState {
+  /** 学生选择的选项下标。 */
+  selected: number[];
+  /** 标准答案的选项下标。 */
+  correct: number[];
+  /** 学生是否作答。 */
+  answered: boolean;
+}
+
 interface Props {
   question: Question;
   modelValue?: AnswerValue | null;
   readonly?: boolean;
   showExplanation?: boolean;
+  /** 交卷后的逐题回顾：标出正确选项与学生错选项，并把作答改为只读展示块。 */
+  review?: ReviewState | null;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   modelValue: null,
   readonly: false,
-  showExplanation: false
+  showExplanation: false,
+  review: null
 });
 
 const emit = defineEmits<{
@@ -110,6 +145,15 @@ const blankAnswers = computed<string[]>(() => {
   const value = props.modelValue;
   return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : [];
 });
+
+/** 交卷结果里用静态块展示作答，避免把只读 textarea 当成主要信息载体。 */
+const showAnswerBlock = computed(() => props.readonly && props.review !== null);
+
+function optionClass(index: number): string[] {
+  if (!props.review) return [];
+  if (props.review.correct.includes(index)) return ["is-answer-correct"];
+  return props.review.selected.includes(index) ? ["is-answer-wrong"] : [];
+}
 
 function handleChoiceChange(indexes: number[]): void {
   emit("update:modelValue", [...indexes].sort((a, b) => a - b));
@@ -166,6 +210,88 @@ function handleBlankChange(index: number, value: string): void {
   background: var(--el-color-primary-light-9);
 }
 
+/* ---------- 交卷回顾：正确选项绿色、错选红色 ----------
+   练习页的答题态样式会命中同一个 Element Plus 节点，回顾态用 !important
+   保证判分颜色不被交互态覆盖。 */
+.question-renderer__options :deep(.el-checkbox.is-answer-correct) {
+  border-color: var(--green-ink) !important;
+  background: color-mix(in srgb, var(--green) 10%, white) !important;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-correct .el-checkbox__label) {
+  color: var(--green-ink) !important;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-correct .el-checkbox__inner) {
+  background: var(--green-ink) !important;
+  border-color: var(--green-ink) !important;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-correct .el-checkbox__inner::after) {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  width: 3px;
+  height: 7px;
+  border: 1px solid white;
+  border-top: 0;
+  border-left: 0;
+  transform: rotate(45deg);
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-wrong) {
+  border-color: var(--red-ink) !important;
+  background: color-mix(in srgb, var(--red) 8%, white) !important;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-wrong .el-checkbox__label) {
+  color: var(--red-ink) !important;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-wrong .el-checkbox__inner) {
+  background: var(--red-ink) !important;
+  border-color: var(--red-ink) !important;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-wrong .el-checkbox__inner::after) {
+  content: "✕";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: auto;
+  height: auto;
+  border: 0;
+  color: white;
+  font-size: 9px;
+  line-height: 1;
+  transform: none;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-correct .el-checkbox__label),
+.question-renderer__options :deep(.el-checkbox.is-answer-wrong .el-checkbox__label) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.question-renderer__option-mark {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  font-size: 16px;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-correct .question-renderer__option-mark) {
+  color: var(--green-ink);
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-wrong .question-renderer__option-mark) {
+  color: var(--red-ink);
+}
+
 /* 选项里的原生复选框是隐藏的，焦点环画在整张选项卡上 */
 .question-renderer__options :deep(.el-checkbox:focus-within) {
   border-color: var(--blue);
@@ -198,6 +324,75 @@ function handleBlankChange(index: number, value: string): void {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* ---------- 交卷回顾：只读作答块 ---------- */
+.question-renderer__answer {
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.question-renderer__answer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.question-renderer__answer-label .el-icon {
+  font-size: 14px;
+}
+
+.question-renderer__answer p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.question-renderer__answer.is-empty p {
+  color: var(--ink-3);
+}
+
+.question-renderer__blank-answers {
+  margin-top: 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.question-renderer__blank-answers > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.question-renderer__blank-answers small {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.question-renderer__blank-answers code {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.question-renderer__blank-answers code.is-empty {
+  color: var(--ink-3);
+  font-family: var(--font-sans);
 }
 
 .question-renderer__scenario {

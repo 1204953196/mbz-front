@@ -1,21 +1,42 @@
 <template>
   <div class="result-panel">
     <div class="result-panel__summary">
-      <div class="result-panel__stat">
-        <span class="result-panel__stat-label">总分</span>
-        <span class="result-panel__stat-value">{{ formattedTotalScore }}<em>分</em></span>
+      <div class="result-panel__stat result-panel__stat--score">
+        <span class="result-panel__stat-icon" aria-hidden="true"><el-icon><Trophy /></el-icon></span>
+        <span class="result-panel__stat-copy">
+          <span class="result-panel__stat-label">总分</span>
+          <span class="result-panel__stat-value">{{ formattedTotalScore }}<em>分</em></span>
+        </span>
       </div>
       <div class="result-panel__stat">
-        <span class="result-panel__stat-label">满分</span>
-        <span class="result-panel__stat-value">{{ props.fullScore }}<em>分</em></span>
+        <span class="result-panel__stat-icon" aria-hidden="true"><el-icon><Aim /></el-icon></span>
+        <span class="result-panel__stat-copy">
+          <span class="result-panel__stat-label">满分</span>
+          <span class="result-panel__stat-value">{{ props.fullScore }}<em>分</em></span>
+        </span>
+      </div>
+      <div class="result-panel__stat result-panel__stat--correct">
+        <span class="result-panel__stat-icon" aria-hidden="true"><el-icon><CircleCheckFilled /></el-icon></span>
+        <span class="result-panel__stat-copy">
+          <span class="result-panel__stat-label">答对题数</span>
+          <span class="result-panel__stat-value">{{ props.correctCount }}</span>
+        </span>
       </div>
       <div class="result-panel__stat">
-        <span class="result-panel__stat-label">答对题数</span>
-        <span class="result-panel__stat-value">{{ props.correctCount }}</span>
+        <span class="result-panel__stat-icon" aria-hidden="true"><el-icon><Document /></el-icon></span>
+        <span class="result-panel__stat-copy">
+          <span class="result-panel__stat-label">题目总数</span>
+          <span class="result-panel__stat-value">{{ props.questionCount }}</span>
+        </span>
       </div>
-      <div class="result-panel__stat">
-        <span class="result-panel__stat-label">题目总数</span>
-        <span class="result-panel__stat-value">{{ props.questionCount }}</span>
+    </div>
+    <div v-if="props.questionCount" class="result-panel__progress">
+      <div class="result-panel__progress-head">
+        <span><el-icon><TrendCharts /></el-icon>答对率</span>
+        <b>{{ correctRate }}%</b>
+      </div>
+      <div class="result-panel__progress-track" role="img" :aria-label="'答对率 ' + correctRate + '%'">
+        <i :style="{ width: correctRate + '%' }"></i>
       </div>
     </div>
     <el-empty v-if="props.results.length === 0" description="暂无判分结果" />
@@ -44,6 +65,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { Aim, CircleCheckFilled, Document, TrendCharts, Trophy } from "@element-plus/icons-vue";
 
 import type { GradeResult } from "@/types";
 
@@ -73,33 +95,60 @@ const activeNames = ref<string[]>([]);
 const formattedTotalScore = computed<string>(() =>
   (props.totalScore ?? 0).toFixed(1)
 );
+
+/** 答对率只做展示，不参与判分口径。 */
+const correctRate = computed<number>(() => props.questionCount
+  ? Math.round((props.correctCount / props.questionCount) * 100)
+  : 0);
 </script>
 
 <style scoped>
 .result-panel__summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  margin-bottom: 18px;
 }
 
 .result-panel__stat {
-  padding: 18px var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
   background: var(--surface-2);
-  border-radius: var(--radius-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+}
+
+.result-panel__stat-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: 20px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+}
+
+.result-panel__stat-copy {
+  display: block;
+  min-width: 0;
 }
 
 .result-panel__stat-label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 3px;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .result-panel__stat-value {
   display: block;
   color: var(--ink);
-  font-size: clamp(26px, 4vw, 32px);
+  font-size: clamp(24px, 3vw, 30px);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
@@ -108,10 +157,82 @@ const formattedTotalScore = computed<string>(() =>
 
 .result-panel__stat-value em {
   margin-left: 3px;
-  font-size: 15px;
+  font-size: 14px;
   font-style: normal;
   font-weight: 400;
   color: var(--ink-2);
+}
+
+.result-panel__stat--score {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 18%, white);
+}
+
+.result-panel__stat--score .result-panel__stat-icon {
+  color: var(--blue);
+  background: var(--surface);
+}
+
+.result-panel__stat--score .result-panel__stat-value {
+  color: var(--blue);
+}
+
+.result-panel__stat--correct {
+  background: color-mix(in srgb, var(--green) 11%, white);
+  border-color: color-mix(in srgb, var(--green) 30%, white);
+}
+
+.result-panel__stat--correct .result-panel__stat-icon {
+  color: var(--green-ink);
+  background: var(--surface);
+}
+
+.result-panel__stat--correct .result-panel__stat-value {
+  color: var(--green-ink);
+}
+
+.result-panel__progress {
+  margin-bottom: var(--space-6);
+}
+
+.result-panel__progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.result-panel__progress-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.result-panel__progress-head .el-icon {
+  font-size: 14px;
+}
+
+.result-panel__progress-head b {
+  color: var(--green-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-panel__progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.result-panel__progress-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--green) 72%, white), var(--green-ink));
+  transition: width var(--duration-base) var(--ease-out);
 }
 
 .result-panel__title {

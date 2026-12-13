@@ -57,4 +57,33 @@ describe("QuestionRenderer", () => {
     });
     expect(wrapper.find("textarea").exists()).toBe(true);
   });
+
+  it("交卷回顾把正确选项标绿、错选项标红", () => {
+    const wrapper = mount(QuestionRenderer, {
+      props: {
+        question: baseQuestion,
+        modelValue: [1],
+        readonly: true,
+        review: { selected: [1], correct: [0], answered: true }
+      },
+      global: { plugins: [ElementPlus] }
+    });
+    const options = wrapper.findAll(".el-checkbox");
+    expect(options[0]!.classes()).toContain("is-answer-correct");
+    expect(options[1]!.classes()).toContain("is-answer-wrong");
+  });
+
+  it("回顾态用静态作答块替代只读输入框", () => {
+    const wrapper = mount(QuestionRenderer, {
+      props: {
+        question: { ...baseQuestion, questionType: "short_answer" },
+        modelValue: "自注意力机制",
+        readonly: true,
+        review: { selected: [], correct: [], answered: true }
+      },
+      global: { plugins: [ElementPlus] }
+    });
+    expect(wrapper.find("textarea").exists()).toBe(false);
+    expect(wrapper.get(".question-renderer__answer").text()).toContain("自注意力机制");
+  });
 });
