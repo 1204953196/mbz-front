@@ -24,19 +24,21 @@
       <el-tab-pane name="current" :disabled="busy && tab !== 'current'">
         <template #label><el-icon><EditPen /></el-icon>{{ phase === 'setup' ? '开始' + noun : phase === 'paper' ? '正在作答' : '批改结果' }}</template>
         <div v-if="phase === 'setup'" class="setup-grid">
-          <div class="panel picker" :class="{ 'is-active': courseId && loadedCourseId === courseId }">
-            <section class="courses" aria-labelledby="course-step">
+          <div class="picker">
+            <section class="panel courses" :class="{ 'has-course': store.courses.length && !store.demoMode }" aria-labelledby="course-step">
               <div class="inline spread">
-                <h2 id="course-step">
-                  <el-icon><Reading /></el-icon>
-                  {{ store.courses.length === 1 ? store.courses[0]?.title : "选择课程" }}
-                </h2>
+                <h2 id="course-step"><span class="step">1</span>选择课程</h2>
                 <div v-if="store.demoMode" class="inline hint">测试课程
                   <el-button link type="primary" :disabled="busy" @click="openLiveCourses">连接真实课程</el-button>
                 </div>
               </div>
               <el-empty v-if="!store.courses.length" :image-size="70" description="当前账号暂无已购课程" />
-              <el-select v-else-if="store.courses.length > 1" class="course-picker" filterable
+              <div v-else-if="store.courses.length === 1" class="current-course">
+                <el-icon><Reading /></el-icon>
+                <span>{{ store.courses[0]?.title }}</span>
+                <el-icon><CircleCheckFilled /></el-icon>
+              </div>
+              <el-select v-else class="course-picker" filterable
                 :model-value="courseId" :disabled="busy" @change="chooseCourse"
                 aria-label="选择课程" :placeholder="'搜索或选择课程（共 ' + store.courses.length + ' 门）'"
                 no-match-text="没有匹配的课程">
@@ -46,10 +48,10 @@
               </el-select>
             </section>
 
-            <section v-if="store.courses.length" class="range"
+            <section v-if="store.courses.length" class="panel range" :class="{ 'is-active': courseId && loadedCourseId === courseId }"
               aria-labelledby="material-step">
               <div class="inline spread">
-                <h2 id="material-step">{{ isExam ? "确认考试范围" : "选择知识点" }}</h2>
+                <h2 id="material-step"><span class="step">2</span>{{ isExam ? "确认考试范围" : "选择知识点" }}</h2>
                 <el-button v-if="!isExam && (selected.length || fullChapterAvailable)" link type="primary"
                   :disabled="busy" @click="selectChapter">{{ selected.length ? "清空选择" : "全选本章" }}</el-button>
               </div>
