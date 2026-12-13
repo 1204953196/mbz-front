@@ -34,8 +34,19 @@ export const usePortalStore = defineStore("portal", () => {
   /** 登录凭证（未登录为空串） */
   const token = ref<string>(readSessionToken());
 
-  /** 是否已登录 */
-  const isLoggedIn = computed<boolean>(() => account.value.length > 0);
+  /**
+   * 是否已登录。
+   * 与路由守卫同一口径（utils/portalSession.ts 的 isSessionAuthenticated）：
+   * 凭证或账号名任一存在即视为已登录。
+   */
+  const isLoggedIn = computed<boolean>(() => account.value.length > 0 || token.value.length > 0);
+
+  /**
+   * 展示用账号名。
+   * 旧版本登录曾把「昵称为空」写成空账号名，这类历史会话里只有 token 没有账号名，
+   * 直接渲染 portal.account 会显示空白，这里统一兜底。
+   */
+  const displayName = computed<string>(() => (account.value.length > 0 ? account.value : "已登录"));
 
   /** 记录登录账号与凭证（校验由登录页调用真实接口完成），并持久化到 sessionStorage */
   function login(name: string, sessionToken = ""): void {
@@ -52,7 +63,7 @@ export const usePortalStore = defineStore("portal", () => {
     clearSessionAccount();
   }
 
-  return { account, token, isLoggedIn, login, logout };
+  return { account, token, isLoggedIn, displayName, login, logout };
 });
 
 export default usePortalStore;

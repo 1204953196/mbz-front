@@ -97,6 +97,7 @@ import { ElMessage } from "element-plus";
 
 import { fetchMemberInfo, loginWithMobile, MbzEduAuthError } from "@/api/mbzEdu";
 import { usePortalStore } from "@/stores/portal";
+import { resolveAccountName } from "@/utils/portalSession";
 
 /**
  * 登录页（组长维护）。
@@ -134,7 +135,9 @@ async function handleSubmit(): Promise<void> {
   try {
     const token = await loginWithMobile(account, password.value);
     const profile = await fetchMemberInfo(token);
-    portal.login(profile?.nickname ?? account, token);
+    // 昵称可能为空串（对方对未设置昵称的账号返回 ""），必须兜底到手机号，
+    // 否则账号名为空会被登录守卫判为未登录，登录成功后又被弹回登录页。
+    portal.login(resolveAccountName(profile?.nickname, account), token);
     ElMessage.success("登录成功");
     await router.push(resolveRedirect(route.query.redirect));
   } catch (error) {

@@ -42,3 +42,32 @@
 - 名师头像统一采用**插画形象**而非真人照片，避免肖像权问题；
   若后续换成真人照片，需另行取得被拍摄者授权。
 - 重新挑选时保持同样的筛选口径；删除某张图后记得同步改 `src/views/portal/data.ts` 或对应页面。
+
+## 第二批：码帮主学院官网（www.mbz-edu.cn）
+
+2026-12-12 按需求从 https://www.mbz-edu.cn/ 首页抓取真实课程封面与讲师照片，
+压缩后存放于 `public/images/mbz/`，门户首页已改用这批图。
+
+抓取说明：图片托管在阿里云 OSS，有 Referer 防盗链，下载时必须带
+`Referer: https://www.mbz-edu.cn/` 与常见浏览器 UA，否则返回 403。
+
+| 文件 | 用途 | 尺寸 | 原始 URL |
+|---|---|---|---|
+| `public/images/mbz/hero-1.jpg` | 门户 Hero 第 1 屏 | 1600×375 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/mbz/banners/banner-1.png` |
+| `public/images/mbz/hero-2.jpg` | 门户 Hero 第 2 屏 | 1600×375 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/mbz/banners/banner-2.png` |
+| `public/images/mbz/course-transformer.jpg` | 课程封面 · Transformer 热身赛 | 1000×551 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/online/2da3e8cfcb8f42fbb8f55cc4131eb1f8.jpg` |
+| `public/images/mbz/course-llm-arch.jpg` | 课程封面 · 国产大模型算力架构设计 | 1000×563 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/online/44fc1db572d5460f9971ab579e6d4039.jpg` |
+| `public/images/mbz/course-xinglin.jpg` | 课程封面 · 杏林知识图谱实战 | 1000×562 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/online/eadfe045eabc4b2995798ed8310ff8dd.jpg` |
+| `public/images/mbz/course-langchain.jpg` | 课程封面 · LangChain 与 Agent 全栈实战 | 1000×558 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/online/05466ce64b0d41e5a0efc301de2398c2.jpg` |
+| `public/images/mbz/course-llm-engine.jpg` | 门户 Hero 第 3 屏（学情可视化） | 1000×551 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/online/c912166a3a0c4633919face46e238ef1.jpg` |
+| `public/images/mbz/course-finetune.jpg` | 备用课程封面（未使用） | 1000×562 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/online/338f2705901b4bb8a6a277f968ce7182.jpg` |
+| `public/images/mbz/course-javase-1.png` | 备用课程封面（未使用） | 960×600 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/imgs/e9b43d3fc3ab4677a6959048e9bf37f4.png` |
+| `public/images/mbz/course-javase-2.png` | 备用课程封面（未使用） | 960×600 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/imgs/23ad81b6f4c44a369a2b5650e14e2eab.png` |
+| `public/images/mbz/teacher-fengchu.jpg` | 名师头像 · 凤雏老师 | 400×400 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/mbz/images/teachers/gj-ls.jpg` |
+| `public/images/mbz/teacher-nana.jpg` | 名师头像 · 娜娜老师 | 400×400 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/mbz/images/teachers/xz-ls.jpg` |
+| `public/images/mbz/teacher-wang.jpg` | 名师头像 · 王老师 | 400×400 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/mbz/images/teachers/w-ls.jpg` |
+| `public/images/mbz/teacher-bruce.jpg` | 名师头像 · Bruce 老师 | 300×300 | `https://gjblog.oss-cn-shenzhen.aliyuncs.com/online/avatar/2022/01/20/a076f044a43f4545af1df22594ea3abb.png` |
+| `public/images/mbz/logo.png` | 码帮主学院 Logo（未使用） | 630×180 | `https://bst-xyq.oss-cn-chengdu.aliyuncs.com/logo.png` |
+
+**注意**：讲师头像为真人照片，对外使用前需取得肖像授权；课程封面含第三方品牌标识，同样需确认授权。
+第一批百度图片中的 hero / course / teacher 图已不被 `data.ts` 引用，保留仅为回滚方便。

@@ -14,7 +14,9 @@ import {
   clearSessionAccount,
   isSessionAuthenticated,
   readSessionAccount,
-  writeSessionAccount
+  resolveAccountName,
+  writeSessionAccount,
+  writeSessionToken
 } from "@/utils/portalSession";
 
 /**
@@ -49,6 +51,29 @@ describe("portalSession 登录态持久化", () => {
     expect(readSessionAccount()).toBe("");
     expect(isSessionAuthenticated()).toBe(false);
   });
+
+  it("只有凭证没有账号名时仍视为已登录（空昵称不会把人弹回登录页）", () => {
+    writeSessionToken("token-xyz");
+    expect(isSessionAuthenticated()).toBe(true);
+  });
+});
+
+describe("resolveAccountName", () => {
+  it("昵称为空串或空白时回退到手机号", () => {
+    expect(resolveAccountName("", "13800000000")).toBe("13800000000");
+    expect(resolveAccountName("   ", "13800000000")).toBe("13800000000");
+    expect(resolveAccountName(undefined, "13800000000")).toBe("13800000000");
+    expect(resolveAccountName(null, "13800000000")).toBe("13800000000");
+  });
+
+  it("昵称非空时用昵称（去掉首尾空白）", () => {
+    expect(resolveAccountName("小明", "13800000000")).toBe("小明");
+    expect(resolveAccountName("  小明  ", "13800000000")).toBe("小明");
+  });
+
+  it("昵称与手机号都为空时返回空串", () => {
+    expect(resolveAccountName("", "")).toBe("");
+  });
 });
 
 describe("portal store 登录态", () => {
@@ -65,6 +90,17 @@ describe("portal store 登录态", () => {
     portal.logout();
     expect(portal.isLoggedIn).toBe(false);
     expect(readSessionAccount()).toBe("");
+  });
+
+  it("只有凭证没有账号名时展示名兜底为「已登录」（不留空白）", () => {
+    writeSessionToken("token-xyz");
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const portal = usePortalStore();
+
+    expect(portal.isLoggedIn).toBe(true);
+    expect(portal.account).toBe("");
+    expect(portal.displayName).toBe("已登录");
   });
 
   it("新实例能从 sessionStorage 恢复登录态（刷新页面后守卫仍生效）", () => {
@@ -106,6 +142,12 @@ describe("路由登录守卫", () => {
 
   it("登录成功后可以进入应用内页面", async () => {
     writeSessionAccount("admin");
+    await appRouter.push("/home");
+    expect(appRouter.currentRoute.value.path).toBe("/home");
+  });
+
+  it("账号名为空但有凭证时也能进入工作台（不被弹回登录页）", async () => {
+    writeSessionToken("token-xyz");
     await appRouter.push("/home");
     expect(appRouter.currentRoute.value.path).toBe("/home");
   });

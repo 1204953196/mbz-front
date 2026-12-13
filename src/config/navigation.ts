@@ -38,6 +38,30 @@ export const appNavGroups: AppNavGroup[] = [
     ]
   },
   {
+    key: "courses",
+    label: "课程",
+    items: [
+      {
+        key: "all-courses",
+        label: "所有课程",
+        to: "/courses",
+        path: "/courses",
+        icon: "Collection",
+        requiresAuth: true,
+        desc: "平台在售课程"
+      },
+      {
+        key: "my-courses",
+        label: "我的课程",
+        to: "/my-courses",
+        path: "/my-courses",
+        icon: "Notebook",
+        requiresAuth: true,
+        desc: "已购课程"
+      }
+    ]
+  },
+  {
     key: "chat",
     label: "智能对话",
     items: [

@@ -76,7 +76,31 @@ export function clearSessionAccount(): void {
   removeItem(SESSION_TOKEN_KEY);
 }
 
-/** 是否已登录（登录态判定唯一入口，路由守卫与 portal store 共用） */
+/**
+ * 账号名兜底：昵称为空串 / 空白 / 缺失时回退到手机号。
+ *
+ * 背景：登录页原本写的是 `profile?.nickname ?? account`，
+ * 而 `??` 只在 null / undefined 时兜底，**空串不会兜底**——
+ * 码帮主学院对未设置昵称的账号会返回 nickname: ""，
+ * 于是账号名被写成空串，isSessionAuthenticated() 判为未登录，
+ * 表现就是「提示登录成功，随即又被守卫弹回登录页」。
+ *
+ * 纯函数，便于单测。
+ */
+export function resolveAccountName(nickname: string | null | undefined, fallback: string): string {
+  const trimmed = typeof nickname === "string" ? nickname.trim() : "";
+  if (trimmed.length > 0) {
+    return trimmed;
+  }
+  return typeof fallback === "string" ? fallback.trim() : "";
+}
+
+/**
+ * 是否已登录（登录态判定唯一入口，路由守卫与 portal store 共用）。
+ *
+ * 判定依据是**凭证**：token 或账号名任一存在即视为已登录，
+ * 避免账号名缺失（如昵称为空）时把已登录用户弹回登录页。
+ */
 export function isSessionAuthenticated(): boolean {
-  return readSessionAccount().length > 0;
+  return readSessionAccount().length > 0 || readSessionToken().length > 0;
 }

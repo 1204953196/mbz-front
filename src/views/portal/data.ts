@@ -28,7 +28,7 @@ export const portalBanners: PortalBannerSlide[] = [
     ctaTarget: "/",
     ctaAction: "consult",
     theme: "dark",
-    image: "/images/hero-brand.jpg"
+    image: "/images/mbz/hero-1.jpg"
   },
   {
     bannerId: "banner_002",
@@ -37,7 +37,7 @@ export const portalBanners: PortalBannerSlide[] = [
     ctaLabel: "了解平台能力",
     ctaTarget: "/#capabilities",
     theme: "light",
-    image: "/images/hero-grading.jpg"
+    image: "/images/mbz/hero-2.jpg"
   },
   {
     bannerId: "banner_003",
@@ -46,7 +46,7 @@ export const portalBanners: PortalBannerSlide[] = [
     ctaLabel: "进入工作台",
     ctaTarget: "/home",
     theme: "accent",
-    image: "/images/hero-analytics.jpg"
+    image: "/images/mbz/course-llm-engine.jpg"
   }
 ];
 
@@ -87,69 +87,69 @@ export const portalCapabilities: PortalCapabilityCard[] = [
 
 export const portalCourses: PortalCourseCard[] = [
   {
-    courseId: "2038618714734256130",
-    title: "Go 后端开发实战",
-    summary: "从语言基础到服务上线，配合章节练习与自动判分，边学边练。",
-    teacher: "陈老师",
+    courseId: "1947866074820304898",
+    title: "Transformer 热身赛",
+    summary: "从架构到训练原理，配合章节练习与自动判分，边学边练。",
+    teacher: "凤雏老师",
     price: 99,
-    lessonCount: 32,
-    tags: ["后端", "Go", "实战"],
-    theme: "graphite",
-    image: "/images/course-go.jpg"
-  },
-  {
-    courseId: "2038618714734256131",
-    title: "前端工程化入门",
-    summary: "组件化、状态管理与接口联调，适合零基础系统入门。",
-    teacher: "林老师",
-    price: 69,
     lessonCount: 24,
-    tags: ["前端", "Vue3", "工程化"],
-    theme: "silver",
-    image: "/images/course-frontend.jpg"
+    tags: ["大模型", "Transformer"],
+    theme: "graphite",
+    image: "/images/mbz/course-transformer.jpg"
   },
   {
-    courseId: "2038618714734256132",
-    title: "数据库与数据建模",
-    summary: "从表结构设计到索引优化，配合 SQL 练习即时反馈。",
+    courseId: "2014626224582877186",
+    title: "国产大模型算力架构设计",
+    summary: "迁移、微调与部署全链路，打通国产大模型工程化落地。",
     teacher: "王老师",
+    price: 129,
+    lessonCount: 36,
+    tags: ["大模型", "算力", "部署"],
+    theme: "silver",
+    image: "/images/mbz/course-llm-arch.jpg"
+  },
+  {
+    courseId: "2033791137406443522",
+    title: "杏林知识图谱实战",
+    summary: "抽取、融合与查询全流程，配合 SQL 练习即时反馈。",
+    teacher: "娜娜老师",
     price: 79,
     lessonCount: 18,
-    tags: ["数据库", "MySQL"],
+    tags: ["知识图谱", "实战"],
     theme: "accent",
-    image: "/images/course-database.jpg"
+    image: "/images/mbz/course-xinglin.jpg"
   },
   {
-    courseId: "2038618714734256133",
-    title: "面试冲刺集训营",
-    summary: "高频面试题精讲 + 模拟考试，帮你查漏补缺。",
-    teacher: "赵老师",
-    price: 129,
-    lessonCount: 20,
-    tags: ["面试", "冲刺"],
+    courseId: "2033792899345473538",
+    title: "LangChain 与 Agent 全栈实战",
+    summary: "智能体开发、核心架构与项目部署，零基础也能跟上。",
+    teacher: "Bruce 老师",
+    price: 149,
+    lessonCount: 40,
+    tags: ["Agent", "LangChain", "全栈"],
     theme: "sand",
-    image: "/images/course-interview.jpg"
+    image: "/images/mbz/course-langchain.jpg"
   }
 ];
 
 export const portalTeachers: PortalTeacherCard[] = [
   {
     teacherId: "teacher_001",
-    name: "陈老师",
-    title: "Go / 微服务方向讲师",
+    name: "凤雏老师",
+    title: "大模型应用方向讲师",
     studentCount: 1280,
     courseCount: 6,
-    initials: "陈",
-    image: "/images/teacher-chen.jpg"
+    initials: "凤",
+    image: "/images/mbz/teacher-fengchu.jpg"
   },
   {
     teacherId: "teacher_002",
-    name: "林老师",
+    name: "娜娜老师",
     title: "前端工程化讲师",
     studentCount: 960,
     courseCount: 4,
-    initials: "林",
-    image: "/images/teacher-lin.jpg"
+    initials: "娜",
+    image: "/images/mbz/teacher-nana.jpg"
   },
   {
     teacherId: "teacher_003",
@@ -158,15 +158,15 @@ export const portalTeachers: PortalTeacherCard[] = [
     studentCount: 720,
     courseCount: 3,
     initials: "王",
-    image: "/images/teacher-wang.jpg"
+    image: "/images/mbz/teacher-wang.jpg"
   },
   {
     teacherId: "teacher_004",
-    name: "赵老师",
-    title: "面试与职业规划讲师",
+    name: "Bruce 老师",
+    title: "算法与工程化讲师",
     studentCount: 1500,
     courseCount: 5,
-    initials: "赵",
-    image: "/images/teacher-zhao.jpg"
+    initials: "B",
+    image: "/images/mbz/teacher-bruce.jpg"
   }
 ];

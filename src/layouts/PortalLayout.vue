@@ -28,7 +28,7 @@
         <div class="portal-header__tools">
           <div class="portal-account">
             <template v-if="portal.isLoggedIn">
-              <span class="portal-account__user">{{ portal.account }}</span>
+              <span class="portal-account__user">{{ portal.displayName }}</span>
               <span class="portal-account__split">|</span>
               <router-link class="portal-account__link" to="/home">进入工作台</router-link>
               <span class="portal-account__split">|</span>

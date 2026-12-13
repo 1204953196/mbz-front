@@ -15,6 +15,28 @@
       </div>
     </header>
 
+    <!-- 推荐课程：来自码帮主学院线上课程列表，只展示不跳转 -->
+    <section class="workspace__section">
+      <div class="workspace__section-head">
+        <h2 class="workspace__section-title">推荐课程</h2>
+        <p class="workspace__section-sub">来自码帮主学院在售课程</p>
+      </div>
+
+      <div v-if="recommendLoading" class="workspace__courses" aria-busy="true">
+        <div v-for="n in RECOMMEND_SKELETON" :key="n" class="workspace__course-skeleton"></div>
+      </div>
+      <p v-else-if="recommendError.length > 0" class="workspace__notice">
+        {{ recommendError }}
+        <router-link class="workspace__notice-link" to="/courses">前往所有课程 →</router-link>
+      </p>
+      <p v-else-if="recommended.length === 0" class="workspace__notice">暂无课程</p>
+      <div v-else class="workspace__courses">
+        <CourseCard v-for="course in recommended" :key="course.id" :course="course" />
+      </div>
+
+      <router-link class="workspace__more" to="/courses">查看全部课程 →</router-link>
+    </section>
+
     <!-- 快捷入口：功能页之间的主通道 -->
     <section class="workspace__section">
       <div class="workspace__section-head">
@@ -98,10 +120,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type Component } from "vue";
+import { computed, onMounted, ref, type Component } from "vue";
 import { useRouter } from "vue-router";
-import { EditPen, Reading, Tickets, TrendCharts } from "@element-plus/icons-vue";
+import { Collection, EditPen, Notebook, Reading, Tickets, TrendCharts } from "@element-plus/icons-vue";
 
+import CourseCard from "@/components/courses/CourseCard.vue";
+import { fetchFrontCourseList, type MbzEduCourseItem } from "@/api/mbzEdu";
 import { coveredFeatureRefs, featureDomains } from "@/config/features";
 import { usePortalStore } from "@/stores/portal";
 
@@ -134,6 +158,20 @@ interface WorkspaceEntry {
 }
 
 const quickEntries: WorkspaceEntry[] = [
+  {
+    key: "all-courses",
+    label: "所有课程",
+    desc: "平台在售课程",
+    to: "/courses",
+    icon: Collection
+  },
+  {
+    key: "my-courses",
+    label: "我的课程",
+    desc: "已购课程",
+    to: "/my-courses",
+    icon: Notebook
+  },
   {
     key: "teaching",
     label: "答疑助教",
@@ -182,6 +220,38 @@ const flowSteps: FlowStep[] = [
 
 /** 默认展开第一个能力域，其余收起，保证首屏层次清晰 */
 const activeDomains = ref<string[]>([featureDomains[0].key]);
+
+/** 推荐课程：取线上课程列表第一页前 6 门 */
+const RECOMMEND_SIZE = 6;
+
+/** 推荐课程加载中的骨架卡片数量 */
+const RECOMMEND_SKELETON = 3;
+
+const recommended = ref<MbzEduCourseItem[]>([]);
+const recommendLoading = ref<boolean>(true);
+const recommendError = ref<string>("");
+
+/**
+ * 拉取推荐课程。首页只做「展示 + 入口」，接口失败不阻断工作台：
+ * 退化成一行提示 + 「前往所有课程」入口。
+ */
+async function loadRecommended(): Promise<void> {
+  recommendLoading.value = true;
+  recommendError.value = "";
+  try {
+    const result = await fetchFrontCourseList(1, RECOMMEND_SIZE);
+    recommended.value = result.items;
+  } catch {
+    recommended.value = [];
+    recommendError.value = "推荐课程加载失败";
+  } finally {
+    recommendLoading.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadRecommended();
+});
 
 function go(to: string): void {
   void router.push(to);
@@ -356,6 +426,53 @@ function go(to: string): void {
 .workspace-entry:hover .workspace-entry__arrow {
   color: var(--link);
   transform: translateX(2px);
+}
+
+/* ---------- 推荐课程 ---------- */
+.workspace__courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-5);
+}
+
+.workspace__course-skeleton {
+  height: 280px;
+  border-radius: var(--radius-card);
+  background: var(--surface-3);
+}
+
+.workspace__notice {
+  margin: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.workspace__notice-link {
+  margin-left: var(--space-2);
+  color: var(--link);
+}
+
+.workspace__more {
+  display: inline-flex;
+  align-items: center;
+  margin-top: var(--space-4);
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  color: var(--link);
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.workspace__more:hover {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue-hover);
 }
 
 /* ---------- 学习闭环 ---------- */
