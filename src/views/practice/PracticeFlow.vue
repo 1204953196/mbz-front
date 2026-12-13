@@ -194,11 +194,10 @@
                 <strong>第 {{ item.index + 1 }} 题</strong>
                 <span class="meta-sep" aria-hidden="true">·</span>
                 <span>{{ typeLabels[item.question.questionType] }}</span>
-                <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
               </div>
               <div class="result-question__verdict">
                 <el-tag class="result-status" :type="statusOf(item).type" effect="light" round>
-                  {{ statusOf(item).label }}
+                  {{ difficultyTag(item) }}
                 </el-tag>
                 <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
               </div>
@@ -261,9 +260,8 @@
               <span class="review-title">
                 <b>第 {{ item.index + 1 }} 题</b>
                 <span>{{ item.question.stem }}</span>
-                <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
                 <el-tag class="result-status" size="small" :type="statusOf(item).type" effect="light" round>
-                  {{ statusOf(item).label }}
+                  {{ difficultyTag(item) }}
                 </el-tag>
                 <em :class="{ missed: statusOf(item).tone === 'wrong' || statusOf(item).tone === 'skipped' }">{{ item.grade?.score ?? 0 }} 分</em>
               </span>
@@ -500,6 +498,13 @@ function statusOf(item: { grade?: GradeResult; answer?: AnswerValue | null }): {
   if (item.grade.isCorrect) return { label: "回答正确", type: "success", tone: "correct" };
   if (item.grade.score > 0) return { label: "部分正确", type: "warning", tone: "partial" };
   return { label: "回答错误", type: "danger", tone: "wrong" };
+}
+
+/** 难度与判分结果合并成一个标签，避免两个彩色标签并排占宽。 */
+function difficultyTag(item: { question: Question; grade?: GradeResult; answer?: AnswerValue | null }): string {
+  const label = statusOf(item).label;
+  const level = item.question.difficulty;
+  return level && level !== "未知" ? level + " · " + label : label;
 }
 
 function showFeedback(item: { grade?: GradeResult }): boolean {
