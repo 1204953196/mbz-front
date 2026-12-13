@@ -2,7 +2,8 @@
 import { ApiError, request } from "@/api/http";
 import type {
   AvailableVideosResponse, ChapterExamRequest, PracticeDetailResponse, PracticeHistoryResponse,
-  PracticeStartRequest, PracticeStartResponse, PracticeSubmitRequest, PracticeSubmitResponse
+  PracticePendingResponse, PracticeStartRequest, PracticeStartResponse, PracticeSubmitRequest,
+  PracticeSubmitResponse
 } from "@/types/practice";
 
 const root = "/practice";
@@ -121,6 +122,11 @@ export const practiceApi = {
     return request<PracticeHistoryResponse>({
       url: root + "/history", params: { studentId, sessionType, page, pageSize: 10 },
       headers: headers(studentId, token)
+    });
+  },
+  pending(studentId: string, sessionType: "practice" | "chapter_exam", token: string) {
+    return request<PracticePendingResponse>({
+      url: root + "/pending", params: { studentId, sessionType }, headers: headers(studentId, token)
     });
   },
   async current(studentId: string, sessionType: "practice" | "chapter_exam", token: string) {

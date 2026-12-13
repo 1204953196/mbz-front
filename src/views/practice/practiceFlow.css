@@ -173,10 +173,16 @@ h1 { font-size:clamp(26px,2.4vw,34px); letter-spacing:-.025em; line-height:1.3; 
 .answer-grid button.answered { background:var(--action); color:white; }
 .answer-grid button:hover { border-color:var(--accent); }
 .answer-card { max-height:calc(100dvh - 108px); overflow:auto; }
-.results .spread { margin-bottom:20px; }
+.results { display:grid; gap:var(--gap); }
+.results-head { padding-bottom:var(--pad); }
+.results .spread { margin-bottom:16px; }
 .results h2 { margin-right:auto; }
 .results :deep(.result-panel__summary) { background:var(--wash); padding:20px; border-radius:14px; }
 .results :deep(.result-panel__stat:first-child .result-panel__stat-value) { color:var(--accent); }
+.results .summary-only :deep(.el-collapse) { display:none; }
+.result-question header { margin-bottom:14px; }
+.result-question__score { margin-left:auto; color:var(--accent); font-size:14px; }
+.result-question__feedback { margin-top:12px; color:var(--ink); font-size:14px; }
 .record { display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:16px; padding:18px 0; border-top:1px solid var(--border-soft); }
 .records .spread { margin-bottom:18px; }
 .record:last-child { padding-bottom:0; }

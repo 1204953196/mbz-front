@@ -55,6 +55,10 @@ export interface PracticeStartResponse {
   difficultyDistribution?: Record<string, number>;
 }
 
+export interface PracticePendingResponse {
+  hasPending: boolean
+}
+
 export interface PracticeAnswerInput {
   questionId: string
   answer: AnswerValue | null;

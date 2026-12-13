@@ -16,7 +16,7 @@ import { durationAllowed, publicQuestion, readableGrade } from "@/views/practice
 vi.mock("@/api/practice", () => ({
   practiceApi: {
     available: vi.fn(), start: vi.fn(), exam: vi.fn(), submit: vi.fn(), history: vi.fn(),
-    current: vi.fn(), pendingPaper: vi.fn(), detail: vi.fn()
+    current: vi.fn(), pending: vi.fn(), pendingPaper: vi.fn(), detail: vi.fn()
   }
 }));
 vi.mock("@/api/practiceCatalog", { spy: true });
@@ -33,6 +33,7 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
   vi.mocked(practiceApi.current).mockResolvedValue(null);
+  vi.mocked(practiceApi.pending).mockResolvedValue({ hasPending: true });
   vi.mocked(practiceApi.pendingPaper).mockResolvedValue(null);
   vi.mocked(practiceCatalog.materials).mockResolvedValue([source, { ...source, videoId: "unfinished", summary: "" }]);
   vi.mocked(practiceApi.available).mockResolvedValue({ videos: [{
@@ -157,6 +158,14 @@ describe("练习与考试", () => {
     next.unmount();
   });
 
+  it("进入页面查询待提交状态，没有待交卷时不显示继续按钮", async () => {
+    vi.mocked(practiceApi.pending).mockResolvedValueOnce({ hasPending: false });
+    const wrapper = await page("practice");
+    expect(practiceApi.pending).toHaveBeenCalledWith("student", "practice", "test-token");
+    expect(wrapper.findAll("button").some(button => button.text().includes("继续未交卷"))).toBe(false);
+    wrapper.unmount();
+  });
+
   it("进入页面先停在选课，主动继续后接回正在生成的任务", async () => {
     vi.mocked(practiceApi.pendingPaper).mockResolvedValue({
       practiceId: "pr_pending", sessionType: "practice", totalScore: null, fullScore: 100,
@@ -210,10 +219,6 @@ describe("练习与考试", () => {
     vi.mocked(practiceApi.pendingPaper).mockResolvedValueOnce({
       practiceId: "pr_1", sessionType: "practice", totalScore: null, fullScore: 100, questions
     });
-    vi.mocked(practiceApi.detail).mockResolvedValueOnce({
-      practiceId: "pr_1", studentId: "student", sessionType: "practice", status: "submitted",
-      videoIds: [videoId], totalScore: 100, fullScore: 100, questions, answers: [{ ...grade, answer: [0] }]
-    });
     const wrapper = await page("practice");
     const press = async (label: string) => {
       await wrapper.findAll("button").find(button => button.text() === label)!.trigger("click");
@@ -224,8 +229,8 @@ describe("练习与考试", () => {
     wrapper.getComponent(QuestionRenderer).vm.$emit("update:modelValue", [0]);
     await flushPromises();
     await press("提交作答");
-    await press("查看逐题回顾");
     expect(wrapper.text()).toContain("部分题目只完成了程序校验");
+    expect(wrapper.text()).toContain("本题出卷时未完成独立核题");
     wrapper.unmount();
   });
 

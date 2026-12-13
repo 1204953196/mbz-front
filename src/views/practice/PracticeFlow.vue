@@ -162,15 +162,32 @@
             </el-button>
           </aside>
         </div>
-        <section v-else-if="result" class="panel results">
-          <div class="inline spread">
-            <h2>成绩概览</h2>
-            <el-button @click="resetPaper">返回选课</el-button>
-            <el-button type="primary" :loading="busy" @click="openReview(result.practiceId)">查看逐题回顾</el-button>
+        <section v-else-if="result" class="results">
+          <div class="panel results-head">
+            <div class="inline spread">
+              <h2>成绩概览</h2>
+              <el-button @click="resetPaper">返回选课</el-button>
+            </div>
+            <p v-if="difficultySummary" class="hint">难度分布：{{ difficultySummary }}</p>
+            <ResultPanel class="summary-only" :results="readableResults" :total-score="result.totalScore"
+              :full-score="result.fullScore" :correct-count="result.correctCount" :question-count="result.questionCount" />
           </div>
-          <p v-if="difficultySummary" class="hint">难度分布：{{ difficultySummary }}</p>
-          <ResultPanel :results="readableResults" :total-score="result.totalScore" :full-score="result.fullScore"
-            :correct-count="result.correctCount" :question-count="result.questionCount" />
+          <el-alert v-if="resultItems.some(item => item.question.reviewDegraded)" type="warning" :closable="false"
+            title="部分题目只完成了程序校验" show-icon />
+          <article v-for="item in resultItems" :key="item.question.questionId" class="panel question-card result-question">
+            <header class="inline">
+              <strong>第 {{ item.index + 1 }} 题</strong>
+              <span>{{ typeLabels[item.question.questionType] }}</span>
+              <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
+              <span v-if="!hasAnswer(item.answer)" class="level">未作答</span>
+              <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
+            </header>
+            <p v-if="item.question.reviewDegraded" class="hint">本题出卷时未完成独立核题。</p>
+            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly />
+            <p v-if="item.grade?.feedback" class="result-question__feedback">{{ item.grade.feedback }}</p>
+            <p v-if="item.grade?.reference" class="hint">参考答案：{{ item.grade.reference }}</p>
+            <p v-if="item.grade?.explanation" class="hint">解析：{{ item.grade.explanation }}</p>
+          </article>
         </section>
       </el-tab-pane>
 
@@ -235,7 +252,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import StudyLandscape from "./StudyLandscape.vue";
 import { ArrowRight, Calendar, Check, CircleCheckFilled, Clock, Collection, DataAnalysis, Document,
   DocumentChecked, EditPen, Reading, RefreshLeft, Right } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessageBox } from "element-plus";
 import { ApiError, ErrorCode } from "@/api/http";
 
 import { practiceApi } from "@/api/practice";
@@ -284,7 +301,7 @@ const availableDurations = ref<Record<string, number>>({});
 const selected = ref<string[]>([]);
 const busy = ref(false);
 const confirming = ref(false);
-const hasUnfinished = ref(true);
+const hasUnfinished = ref(false);
 const pendingLabel = ref("");
 const error = ref("");
 const practiceId = ref("");
@@ -377,6 +394,15 @@ const answeredCount = computed(() => questions.value.filter(item => hasAnswer(an
 const readableResults = computed(() => (result.value?.results ?? []).map(grade =>
   readableGrade(grade, questions.value.find(question => question.questionId === grade.questionId))
 ));
+const resultItems = computed(() => questions.value.map((question, index) => {
+  const grade = result.value?.results.find(item => item.questionId === question.questionId);
+  return {
+    index,
+    question,
+    answer: answers.value[question.questionId] ?? null,
+    grade: grade ? readableGrade(grade, question) : undefined
+  };
+}));
 const reviewItems = computed(() => (review.value?.questions ?? []).map((question, index) => {
   const row = review.value?.answers.find(answer => answer.questionId === question.questionId);
   return { index, question, answer: row?.answer ?? null, grade: row ? readableGrade(row, question) : undefined };
@@ -428,7 +454,6 @@ async function run(label: string, work: () => Promise<void>): Promise<void> {
     } else {
       error.value = message;
     }
-    ElMessage.error(error.value);
   } finally { busy.value = false; }
 }
 
@@ -439,6 +464,19 @@ function goLogin(): void {
 }
 
 /** 直接复用平台登录时拿到的上游 token，不再重复登录课程平台。 */
+async function refreshPending(): Promise<void> {
+  if (!store.studentId) {
+    hasUnfinished.value = false;
+    return;
+  }
+  try {
+    const status = await practiceApi.pending(store.studentId, props.mode, store.token);
+    hasUnfinished.value = status.hasPending;
+  } catch {
+    hasUnfinished.value = false;
+  }
+}
+
 async function loadSession(): Promise<void> {
   await run("正在读取课程平台会话", async () => {
     await store.connect();
@@ -448,6 +486,7 @@ async function loadSession(): Promise<void> {
     sessionExpired.value = true;
   } else {
     selectOnlyCourse();
+    await refreshPending();
   }
 }
 function resetPaper(): void {
@@ -624,7 +663,10 @@ function selectOnlyCourse(): void {
 }
 onMounted(() => {
   if (!store.studentId && !store.demoMode) void loadSession();
-  else selectOnlyCourse();
+  else {
+    selectOnlyCourse();
+    void refreshPending();
+  }
 });
 watch(phase, () => {
   document.querySelector(".app-shell__main")?.scrollTo?.(0, 0);
