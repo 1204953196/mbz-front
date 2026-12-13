@@ -1,19 +1,16 @@
 <template>
   <main class="practice-flow" :class="{ exam: isExam, compact: phase !== 'setup' && tab === 'current' }">
     <div v-if="error" class="inline notice">
-      <el-alert :title="error" type="error" :closable="false" show-icon role="alert" />
+      <el-alert :title="error" type="error" :closable="!sessionExpired" @close="error = ''" show-icon role="alert" />
       <el-button v-if="sessionExpired" @click="goLogin">重新登录平台</el-button>
     </div>
-    <el-alert v-if="tab === 'current' && phase !== 'setup' && questions.some(question => question.reviewDegraded)"
+    <el-alert v-if="tab === 'current' && phase === 'paper' && questions.some(question => question.reviewDegraded)"
       title="核题服务暂不可用，本次练习含未完成独立核题的题目。"
       type="warning" :closable="false" show-icon role="status" />
     <header class="landscape">
       <StudyLandscape class="art" :exam="isExam" />
       <div class="intro">
         <h1>{{ heading }}</h1>
-        <p v-if="tab === 'history'">查看已提交的{{ noun }}与逐题反馈。</p>
-        <p v-else-if="phase === 'setup'">{{ isExam ? '按所选章节出卷，每天可参加一次考试。' : '选择练习范围，交卷后查看每道题的解析。' }}</p>
-        <p v-else-if="phase === 'paper'" role="status">{{ draftMessage }}</p>
       </div>
     </header>
 
@@ -28,26 +25,31 @@
         <template #label><el-icon><EditPen /></el-icon>{{ phase === 'setup' ? '开始' + noun : phase === 'paper' ? '正在作答' : '批改结果' }}</template>
         <div v-if="phase === 'setup'" class="setup-grid">
           <div class="picker">
-            <section class="panel" aria-labelledby="course-step">
+            <section class="panel courses" :class="{ 'has-course': store.courses.length && !store.demoMode }" aria-labelledby="course-step">
               <div class="inline spread">
                 <h2 id="course-step"><span class="step">1</span>选择课程</h2>
                 <div v-if="store.demoMode" class="inline hint">测试课程
                   <el-button link type="primary" :disabled="busy" @click="openLiveCourses">连接真实课程</el-button>
                 </div>
-                <small v-else>共 {{ store.courses.length }} 门</small>
               </div>
               <el-empty v-if="!store.courses.length" :image-size="70" description="当前账号暂无已购课程" />
-              <div v-else class="course-cards">
-                <button v-for="course in store.courses" :key="course.id" type="button"
-                  class="course-card" :aria-pressed="courseId === course.id" :disabled="busy" @click="chooseCourse(course.id)">
-                  <span class="book"><el-icon><Reading /></el-icon></span>
-                  <span>{{ course.title }}</span>
-                  <el-icon class="course-check"><CircleCheckFilled v-if="courseId === course.id" /><ArrowRight v-else /></el-icon>
-                </button>
+              <div v-else-if="store.courses.length === 1" class="current-course">
+                <el-icon><Reading /></el-icon>
+                <span>{{ store.courses[0]?.title }}</span>
+                <el-icon><CircleCheckFilled /></el-icon>
               </div>
+              <el-select v-else class="course-picker" filterable
+                :model-value="courseId" :disabled="busy" @change="chooseCourse"
+                aria-label="选择课程" :placeholder="'搜索或选择课程（共 ' + store.courses.length + ' 门）'"
+                no-match-text="没有匹配的课程">
+                <template #prefix><el-icon><Search /></el-icon></template>
+                <el-option v-for="course in store.courses" :key="course.id" :value="course.id" :label="course.title"
+                  style="white-space:normal;height:auto;line-height:1.5;padding-block:9px;overflow-wrap:anywhere" />
+              </el-select>
             </section>
 
-            <section class="panel range" aria-labelledby="material-step">
+            <section v-if="store.courses.length" class="panel range" :class="{ 'is-active': courseId && loadedCourseId === courseId }"
+              aria-labelledby="material-step">
               <div class="inline spread">
                 <h2 id="material-step"><span class="step">2</span>{{ isExam ? "确认考试范围" : "选择知识点" }}</h2>
                 <el-button v-if="!isExam && (selected.length || fullChapterAvailable)" link type="primary"
@@ -64,11 +66,13 @@
                   <template v-else>
                     <p class="hint">本章包含以下 {{ examMaterials.length }} 个知识点，考试范围已自动选定。</p>
                     <ul class="material-list">
-                      <li v-for="(material, index) in examMaterials" :key="material.videoId">
-                        <span aria-hidden="true" class="ordinal" :data-index="serial(index)"></span>
-                        {{ displayTitle(material.title, index) }}
-                        <el-icon aria-hidden="true"><Check /></el-icon>
-                      </li>
+                      <template v-for="(material, index) in examMaterials" :key="material.videoId">
+                        <li class="material-row" :title="material.title">
+                          <span aria-hidden="true" class="ordinal" :data-index="serial(index)"></span>
+                          <span class="topic-name">{{ displayTitle(material.title, index) }}</span>
+                          <el-icon aria-hidden="true"><Check /></el-icon>
+                        </li>
+                      </template>
                     </ul>
                   </template>
                 </template>
@@ -81,13 +85,15 @@
                       <el-button link type="primary" @click="showSummary">查看概览<el-icon><Right /></el-icon></el-button>
                     </div>
                     <el-checkbox-group v-model="selected" class="video-list" :disabled="busy" aria-label="练习知识点">
-                      <el-checkbox v-for="(material,index) in chapterMaterials" :key="material.videoId"
-                        :value="material.videoId" :disabled="!canToggleMaterial(material, index)">
-                        <span class="ordinal" aria-hidden="true" :data-index="serial(index)"></span>
-                        <span>{{ displayTitle(material.title, index) }}</span>
-                        <small v-if="!material.courseDocument.trim()">缺少课件</small>
-                        <small v-else><el-icon><Clock /></el-icon>{{ durationLabel(material.durationSeconds) }}</small>
-                      </el-checkbox>
+                      <template v-for="(material,index) in chapterMaterials" :key="material.videoId">
+                        <el-checkbox :value="material.videoId" :disabled="!canToggleMaterial(material, index)"
+                          :title="material.title" :aria-label="material.title">
+                          <span class="ordinal" aria-hidden="true" :data-index="serial(index)"></span>
+                          <span class="topic-name">{{ displayTitle(material.title, index) }}</span>
+                          <small v-if="!material.courseDocument.trim()">缺少课件</small>
+                          <small v-else><el-icon><Clock /></el-icon>{{ durationLabel(material.durationSeconds) }}</small>
+                        </el-checkbox>
+                      </template>
                     </el-checkbox-group>
                   </template>
                 </template>
@@ -130,12 +136,15 @@
 
         <div v-else-if="phase === 'paper'" class="paper-layout">
           <div class="questions">
+            <div v-if="busy" class="grading-banner" role="status">
+              <el-icon class="is-loading"><Loading /></el-icon>
+              {{ pendingLabel }}
+            </div>
             <article v-for="(question, index) in publicQuestions" :id="'question-' + question.questionId"
               :key="question.questionId" class="panel question-card">
               <header class="inline">
                 <strong>第 {{ index + 1 }} 题</strong>
-                <span>{{ typeLabels[question.questionType] }}</span>
-                <span v-if="question.difficulty && question.difficulty !== '未知'" class="level">{{ question.difficulty }}</span>
+                <span class="type-chip">{{ typeDifficulty(question) }}</span>
                 <el-icon v-if="hasAnswer(answers[question.questionId])" aria-label="已答"><CircleCheckFilled /></el-icon>
               </header>
               <p v-if="question.reviewDegraded" class="hint">本题未完成独立核题。</p>
@@ -150,6 +159,7 @@
             <div class="inline spread"><h2>答题卡</h2><b>作答 {{ answeredCount }} / {{ questions.length }} 题</b></div>
             <div class="track"><i :style="{width: answeredCount / questions.length * 100 + '%'}"></i></div>
             <p v-if="difficultySummary" class="hint">难度分布：{{ difficultySummary }}</p>
+            <p class="hint draft" role="status">{{ draftMessage }}</p>
             <div class="answer-grid">
               <button v-for="(question, index) in questions" :key="question.questionId" type="button"
                 :class="{ answered: hasAnswer(answers[question.questionId]) }"
@@ -165,28 +175,63 @@
         <section v-else-if="result" class="results">
           <div class="panel results-head">
             <div class="inline spread">
-              <h2>成绩概览</h2>
-              <el-button @click="resetPaper">返回选课</el-button>
+              <h2 class="results-heading">
+                <span class="results-heading__icon" aria-hidden="true"><el-icon><Trophy /></el-icon></span>
+                成绩概览
+              </h2>
+              <el-button type="primary" class="back-course" :icon="RefreshLeft" @click="resetPaper">返回选课</el-button>
             </div>
-            <p v-if="difficultySummary" class="hint">难度分布：{{ difficultySummary }}</p>
+            <div v-if="difficultyParts.length" class="difficulty-chips">
+              <span class="difficulty-chips__label">难度分布</span>
+              <span v-for="part in difficultyParts" :key="part.level" class="difficulty-chip" :data-level="part.level">
+                {{ part.level }}<b>{{ part.count }}</b>
+              </span>
+            </div>
             <ResultPanel class="summary-only" :results="readableResults" :total-score="result.totalScore"
               :full-score="result.fullScore" :correct-count="result.correctCount" :question-count="result.questionCount" />
           </div>
           <el-alert v-if="resultItems.some(item => item.question.reviewDegraded)" type="warning" :closable="false"
             title="部分题目只完成了程序校验" show-icon />
-          <article v-for="item in resultItems" :key="item.question.questionId" class="panel question-card result-question">
-            <header class="inline">
-              <strong>第 {{ item.index + 1 }} 题</strong>
-              <span>{{ typeLabels[item.question.questionType] }}</span>
-              <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
-              <span v-if="!hasAnswer(item.answer)" class="level">未作答</span>
-              <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
+          <div class="question-filter" role="group" aria-label="筛选批改结果">
+            <button type="button" :aria-pressed="!missedResults" @click="missedResults = false">
+              全部题目 <b>{{ resultItems.length }}</b>
+            </button>
+            <button type="button" :aria-pressed="missedResults" :disabled="!missedCount" @click="missedResults = true">
+              未满分 <b>{{ missedCount }}</b>
+            </button>
+          </div>
+          <article v-for="item in visibleResults" :key="item.question.questionId"
+            class="panel question-card result-question"
+            :class="'result-question--' + statusOf(item).tone">
+            <header class="result-question__head">
+              <div class="result-question__meta">
+                <strong>第 {{ item.index + 1 }} 题</strong>
+                <span class="type-chip">{{ typeDifficulty(item.question) }}</span>
+              </div>
+              <div class="result-question__verdict">
+                <el-tag class="result-status" :type="statusOf(item).type" effect="light" round>
+                  {{ statusOf(item).label }}
+                </el-tag>
+                <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
+              </div>
             </header>
             <p v-if="item.question.reviewDegraded" class="hint">本题出卷时未完成独立核题。</p>
-            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly />
-            <p v-if="item.grade?.feedback" class="result-question__feedback">{{ item.grade.feedback }}</p>
-            <p v-if="item.grade?.reference" class="hint">参考答案：{{ item.grade.reference }}</p>
-            <p v-if="item.grade?.explanation" class="hint">解析：{{ item.grade.explanation }}</p>
+            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly
+              :review="reviewState(item.question, item.answer, item.rawGrade)" />
+            <div v-if="showFeedback(item) || item.grade?.explanation" class="result-note result-note--review">
+              <div v-if="showFeedback(item)" class="result-note__section">
+                <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
+                <p>{{ item.grade?.feedback }}</p>
+              </div>
+              <div v-if="item.grade?.explanation" class="result-note__section">
+                <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
+                <p>{{ item.grade.explanation }}</p>
+              </div>
+            </div>
+            <div v-if="item.grade?.reference && (item.question.questionType !== 'multi_choice' || !referenceIndexes(item.question, item.rawGrade).length)" class="result-note result-note--answer">
+              <span class="result-note__label"><el-icon><CircleCheckFilled /></el-icon>参考答案</span>
+              <p>{{ item.grade.reference }}</p>
+            </div>
           </article>
         </section>
       </el-tab-pane>
@@ -211,14 +256,15 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="reviewVisible" title="逐题回顾" class="review-dialog" width="min(800px, 94vw)" top="6vh" destroy-on-close>
+    <el-dialog v-model="reviewVisible" title="逐题回顾" class="review-dialog" width="860px" top="6vh" destroy-on-close>
       <template v-if="review">
         <el-alert v-if="review.questions.some(q => q.reviewDegraded)" type="warning" :closable="false"
           title="出卷时核题服务暂不可用，部分题目只完成了程序校验。" />
         <div class="review-score inline spread"><strong>{{ review.courseTitle || title }}</strong><b>{{ review.totalScore ?? "—" }} / {{ review.fullScore }}</b></div>
         <div class="inline spread review-filter">
           <small>共 {{ reviewItems.length }} 题 · 未满分 {{ missedItems.length }} 题</small>
-          <el-checkbox v-model="onlyMissed" :disabled="!missedItems.length">只看未满分</el-checkbox>
+          <button type="button" class="review-toggle" :aria-pressed="onlyMissed" :disabled="!missedItems.length"
+            @click="onlyMissed = !onlyMissed"><el-icon><Filter /></el-icon>{{ onlyMissed ? '查看全部' : '只看未满分' }}</button>
         </div>
         <p v-if="reviewDifficultySummary" class="hint review-levels">难度分布：{{ reviewDifficultySummary }}</p>
         <el-collapse>
@@ -227,18 +273,31 @@
             <template #title>
               <span class="review-title">
                 <b>第 {{ item.index + 1 }} 题</b>
-                <span>{{ item.question.stem }}</span>
-                <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
-                <span v-if="!hasAnswer(item.answer)" class="level">未作答</span>
-                <em :class="{ missed: !item.grade?.isCorrect }">{{ item.grade?.score ?? 0 }} 分</em>
+                <span class="review-stem" :title="item.question.stem">{{ item.question.stem }}</span>
+                <span class="type-chip">{{ typeDifficulty(item.question) }}</span>
+                <el-tag class="result-status" size="small" :type="statusOf(item).type" effect="light" round>
+                  {{ statusOf(item).label }}
+                </el-tag>
+                <em :class="{ missed: statusOf(item).tone === 'wrong' || statusOf(item).tone === 'skipped' }">{{ item.grade?.score ?? 0 }} 分</em>
               </span>
             </template>
             <p v-if="item.question.reviewDegraded" class="hint">本题出卷时未完成独立核题。</p>
-            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly />
-            <p v-if="!hasAnswer(item.answer)" class="hint">未作答</p>
-            <p v-if="item.grade?.feedback">{{ item.grade.feedback }}</p>
-            <p v-if="item.grade?.reference" class="hint">参考答案：{{ item.grade.reference }}</p>
-            <p v-if="item.grade?.explanation" class="hint">解析：{{ item.grade.explanation }}</p>
+            <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly
+              :review="reviewState(item.question, item.answer, item.rawGrade)" />
+            <div v-if="showFeedback(item) || item.grade?.explanation" class="result-note result-note--review">
+              <div v-if="showFeedback(item)" class="result-note__section">
+                <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
+                <p>{{ item.grade?.feedback }}</p>
+              </div>
+              <div v-if="item.grade?.explanation" class="result-note__section">
+                <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
+                <p>{{ item.grade.explanation }}</p>
+              </div>
+            </div>
+            <div v-if="item.grade?.reference && (item.question.questionType !== 'multi_choice' || !referenceIndexes(item.question, item.rawGrade).length)" class="result-note result-note--answer">
+              <span class="result-note__label"><el-icon><CircleCheckFilled /></el-icon>参考答案</span>
+              <p>{{ item.grade.reference }}</p>
+            </div>
           </el-collapse-item>
         </el-collapse>
       </template>
@@ -250,8 +309,8 @@
 import { isAxiosError } from "axios";
 import { computed, onMounted, ref, watch } from "vue";
 import StudyLandscape from "./StudyLandscape.vue";
-import { ArrowRight, Calendar, Check, CircleCheckFilled, Clock, Collection, DataAnalysis, Document,
-  DocumentChecked, EditPen, Reading, RefreshLeft, Right } from "@element-plus/icons-vue";
+import { ArrowRight, Calendar, ChatLineSquare, Check, CircleCheckFilled, Clock, Collection, DataAnalysis,
+  Document, DocumentChecked, EditPen, Filter, Loading, Reading, RefreshLeft, Right, Search, Trophy } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
 import { ApiError, ErrorCode } from "@/api/http";
 
@@ -261,7 +320,7 @@ import QuestionRenderer from "@/components/QuestionRenderer.vue";
 import ResultPanel from "@/components/ResultPanel.vue";
 import { usePortalStore } from "@/stores/portal";
 import { usePracticeStore } from "@/stores/practice";
-import type { AnswerValue, Question } from "@/types";
+import type { AnswerValue, GradeResult, Question } from "@/types";
 import type {
   PracticeDetailResponse, PracticeHistoryResponse, PracticeStartResponse, PracticeSubmitResponse
 } from "@/types/practice";
@@ -336,14 +395,17 @@ watch(() => store.studentId, () => resetSession(), { flush: "sync" });
 const result = ref<PracticeSubmitResponse>();
 const history = ref<PracticeHistoryResponse>();
 const review = ref<PracticeDetailResponse>();
+const missedResults = ref(false);
 const reviewVisible = ref(false);
 const onlyMissed = ref(false);
 const difficultyDistribution = ref<Record<string, number>>({});
-const difficultySummary = computed(() =>
+const difficultyParts = computed(() =>
   Object.entries(difficultyDistribution.value)
     .filter(([level, count]) => count > 0 && level !== "未知")
-    .map(([level, count]) => level + " " + count)
-    .join(" · ")
+    .map(([level, count]) => ({ level, count }))
+);
+const difficultySummary = computed(() =>
+  difficultyParts.value.map(part => part.level + " " + part.count).join(" · ")
 );
 const reviewDifficultySummary = computed(() => {
   const distribution = review.value?.difficultyDistribution ?? {};
@@ -378,6 +440,7 @@ const seconds = computed(() => selectedRows.value.reduce((sum, row) => sum + row
 const examMaterials = computed(() => catalogRows.value.filter(row =>
   row.chapterId === chapterId.value && row.summary.trim()
 ));
+
 const canStart = computed(() => !!courseId.value && loadedCourseId.value === courseId.value && (isExam.value
   ? examMaterials.value.length > 0 && !!chapterId.value
   : continuousSelection.value && durationAllowed(seconds.value)));
@@ -395,17 +458,27 @@ const readableResults = computed(() => (result.value?.results ?? []).map(grade =
   readableGrade(grade, questions.value.find(question => question.questionId === grade.questionId))
 ));
 const resultItems = computed(() => questions.value.map((question, index) => {
-  const grade = result.value?.results.find(item => item.questionId === question.questionId);
+  const rawGrade = result.value?.results.find(item => item.questionId === question.questionId);
   return {
     index,
     question,
     answer: answers.value[question.questionId] ?? null,
-    grade: grade ? readableGrade(grade, question) : undefined
+    grade: rawGrade ? readableGrade(rawGrade, question) : undefined,
+    rawGrade
   };
 }));
+const missedQuestions = computed(() => resultItems.value.filter(item => !item.grade?.isCorrect));
+const missedCount = computed(() => missedQuestions.value.length);
+const visibleResults = computed(() => missedResults.value ? missedQuestions.value : resultItems.value);
 const reviewItems = computed(() => (review.value?.questions ?? []).map((question, index) => {
   const row = review.value?.answers.find(answer => answer.questionId === question.questionId);
-  return { index, question, answer: row?.answer ?? null, grade: row ? readableGrade(row, question) : undefined };
+  return {
+    index,
+    question,
+    answer: row?.answer ?? null,
+    grade: row ? readableGrade(row, question) : undefined,
+    rawGrade: row
+  };
 }));
 
 const missedItems = computed(() => reviewItems.value.filter(item => !item.grade?.isCorrect));
@@ -431,6 +504,56 @@ function revealQuestion(id: string): void { document.getElementById("question-" 
 function hasAnswer(value?: AnswerValue | null): boolean {
   if (typeof value === "string") return !!value.trim();
   return Array.isArray(value) && value.some(item => typeof item === "number" || !!item.trim());
+}
+
+/** 客观题判分反馈只有固定短语，用状态标签表达，正文不再重复一遍。 */
+const GENERIC_FEEDBACK = new Set(["回答正确", "回答错误", "未作答", "批改未完成，请重新提交"]);
+function statusOf(item: { grade?: GradeResult; answer?: AnswerValue | null }): {
+  label: string;
+  type: "success" | "warning" | "danger" | "info";
+  tone: "correct" | "partial" | "wrong" | "skipped";
+} {
+  if (!item.grade) return { label: "未批改", type: "info", tone: "skipped" };
+  if (!hasAnswer(item.answer)) return { label: "未作答", type: "info", tone: "skipped" };
+  if (item.grade.isCorrect) return { label: "回答正确", type: "success", tone: "correct" };
+  if (item.grade.score > 0) return { label: "部分正确", type: "warning", tone: "partial" };
+  return { label: "回答错误", type: "danger", tone: "wrong" };
+}
+
+/** 题型与难度合并成一个标签，避免两个标签并排占宽。 */
+function typeDifficulty(question: Question): string {
+  const label = typeLabels[question.questionType];
+  const level = question.difficulty;
+  return level && level !== "未知" ? label + " · " + level : label;
+}
+
+function showFeedback(item: { grade?: GradeResult }): boolean {
+  const text = item.grade?.feedback?.trim();
+  return !!text && !GENERIC_FEEDBACK.has(text);
+}
+
+/** 发卷时题面不返回答案，正确下标优先取题面，其次解析判分器返回的 JSON。 */
+function referenceIndexes(question: Question, grade?: GradeResult): number[] {
+  if (question.referenceAnswer?.indexes?.length) return question.referenceAnswer.indexes;
+  if (!grade?.reference) return [];
+  try {
+    return (JSON.parse(grade.reference) as { indexes?: number[] }).indexes ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** 回顾态交给公共渲染组件：正确选项标绿、学生错选的选项标红。 */
+function reviewState(question: Question, answer?: AnswerValue | null, grade?: GradeResult): {
+  selected: number[];
+  correct: number[];
+  answered: boolean;
+} | undefined {
+  const correct = referenceIndexes(question, grade);
+  if (!correct.length) return undefined;
+  const selected = Array.isArray(answer) && answer.every(item => typeof item === "number")
+    ? [...answer] as number[] : [];
+  return { selected, correct, answered: hasAnswer(answer) };
 }
 function formatDate(value?: string | null): string { return value ? new Date(value).toLocaleString("zh-CN") : "—"; }
 
@@ -465,13 +588,14 @@ function goLogin(): void {
 
 /** 直接复用平台登录时拿到的上游 token，不再重复登录课程平台。 */
 async function refreshPending(): Promise<void> {
-  if (!store.studentId) {
+  const student = store.studentId;
+  if (!student) {
     hasUnfinished.value = false;
     return;
   }
   try {
     const status = await practiceApi.pending(store.studentId, props.mode, store.token);
-    hasUnfinished.value = status.hasPending;
+    if (student === store.studentId && phase.value === "setup") hasUnfinished.value = status.hasPending;
   } catch {
     hasUnfinished.value = false;
   }
@@ -481,10 +605,7 @@ async function loadSession(): Promise<void> {
   await run("正在读取课程平台会话", async () => {
     await store.connect();
   });
-  if (error.value) {
-    error.value = "登录会话已失效，请重新登录平台";
-    sessionExpired.value = true;
-  } else {
+  if (!error.value) {
     selectOnlyCourse();
     await refreshPending();
   }
@@ -496,6 +617,7 @@ function resetPaper(): void {
   answers.value = {};
   difficultyDistribution.value = {};
   result.value = undefined;
+  missedResults.value = false;
   phase.value = "setup";
 }
 async function openLiveCourses(): Promise<void> {
@@ -510,6 +632,7 @@ function disconnect(): void {
 }
 function resetSession(): void {
   resetPaper();
+  hasUnfinished.value = false;
   courseId.value = "";
   loadedCourseId.value = "";
   catalogRows.value = [];
@@ -541,10 +664,6 @@ async function loadCourse(): Promise<void> {
     chapterId.value = chapters.value[0] ?? "";
     loadedCourseId.value = id;
   });
-  if (error.value) {
-    error.value = "课程数据获取失败，请重新登录平台";
-    sessionExpired.value = true;
-  }
 }
 function chooseCourse(id: string): void {
   if (busy.value || id === loadedCourseId.value) return;
@@ -592,9 +711,8 @@ async function start(): Promise<void> {
 
 async function continuePaper(): Promise<void> {
   await run("正在查找未交卷试卷，请稍候", async () => {
-    if (!await resumeCurrent()) throw new Error("暂未找到可继续的试卷");
+    if (!await resumeCurrent()) hasUnfinished.value = false;
   });
-  if (error.value.includes("暂未找到")) hasUnfinished.value = false;
 }
 async function submit(): Promise<void> {
   if (busy.value || confirming.value || !practiceId.value) return;
@@ -654,7 +772,9 @@ async function loadHistory(page = 1): Promise<void> {
   });
 }
 watch(tab, (value) => {
+  if (!sessionExpired.value) error.value = "";
   if (value === "history") void loadHistory();
+  else if (phase.value === "setup") void refreshPending();
 });
 // 只有一门已购课程时直接展示章节，生成试卷仍须学生主动点击。
 function selectOnlyCourse(): void {

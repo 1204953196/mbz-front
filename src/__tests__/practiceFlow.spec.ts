@@ -72,18 +72,18 @@ describe("练习与考试", () => {
     expect(practiceCatalog.session).toHaveBeenCalledWith("course-session");
     expect(practiceCatalog.courses).toHaveBeenCalledWith("course-session");
     expect(wrapper.text()).not.toContain("课程平台密码");
-    expect(wrapper.get(".course-card").text()).toContain("Transformer 热身赛");
+    expect(wrapper.get(".current-course").text()).toContain("Transformer 热身赛");
     wrapper.unmount();
   });
 
-  it("课程数据获取失败时提示重新登录平台", async () => {
+  it("课程数据获取失败时展示错误并允许重试", async () => {
     const pinia = createPinia();
     usePortalStore(pinia).login("tester", "expired-token");
     vi.mocked(practiceCatalog.session).mockRejectedValueOnce(new Error("课程平台查询失败，请确认当前会话仍有效"));
     const wrapper = mount(PracticeFlow, { props: { mode: "practice" }, global: { plugins: [pinia, ElementPlus] } });
     await flushPromises();
-    expect(wrapper.text()).toContain("登录会话已失效，请重新登录平台");
-    expect(wrapper.text()).toContain("重新登录平台");
+    expect(wrapper.text()).toContain("课程平台查询失败，请确认当前会话仍有效");
+    expect(wrapper.text()).toContain("重新读取课程");
     wrapper.unmount();
   });
 
@@ -108,7 +108,6 @@ describe("练习与考试", () => {
       });
     }
     const wrapper = await page("practice");
-    await wrapper.get(".course-card").trigger("click");
     await flushPromises();
     expect(wrapper.findAll(".video-list .el-checkbox")).toHaveLength(1);
     wrapper.getComponent(ElCheckboxGroup).vm.$emit("update:modelValue", [videoId]);
@@ -203,7 +202,6 @@ describe("练习与考试", () => {
 
   it("考试使用非空摘要，跳过完成度筛选", async () => {
     const wrapper = await page("chapter_exam");
-    await wrapper.get(".course-card").trigger("click");
     await flushPromises();
     await wrapper.findAll("button").find(button => button.text() === "生成试卷")!.trigger("click");
     await flushPromises();
@@ -240,7 +238,6 @@ describe("练习与考试", () => {
       source, next, { ...source, videoId: "vid3", chapterId: "empty", summary: " " }
     ]);
     const wrapper = await page("chapter_exam");
-    await wrapper.get(".course-card").trigger("click");
     await flushPromises();
     const select = wrapper.getComponent(ElSelect);
     const start = wrapper.findAll("button").find(button => button.text() === "生成试卷")!;
@@ -262,7 +259,6 @@ describe("练习与考试", () => {
   it("发起考试遇到其他章节未交卷时不自动切卷", async () => {
     vi.mocked(practiceApi.exam).mockRejectedValueOnce(new ApiError(ErrorCode.CONFLICT, "其他章节未交卷", "trace"));
     const wrapper = await page("chapter_exam");
-    await wrapper.get(".course-card").trigger("click");
     await flushPromises();
     await wrapper.findAll("button").find(button => button.text() === "生成试卷")!.trigger("click");
     await flushPromises();
