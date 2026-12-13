@@ -17,9 +17,15 @@
         :class="optionClass(index)"
       >
         {{ option.label }}. {{ option.text }}
-        <span v-if="review" class="question-renderer__option-mark" aria-hidden="true">
-          <el-icon v-if="review.correct.includes(index)"><CircleCheckFilled /></el-icon>
-          <el-icon v-else-if="review.selected.includes(index)"><CircleCloseFilled /></el-icon>
+        <span v-if="review" class="question-renderer__option-mark">
+          <template v-if="review.correct.includes(index)">
+            <el-icon><CircleCheckFilled /></el-icon>
+            <span>{{ review.selected.includes(index) ? "你的选择" : "正确答案" }}</span>
+          </template>
+          <template v-else-if="review.selected.includes(index)">
+            <el-icon><CircleCloseFilled /></el-icon>
+            <span>你的选择</span>
+          </template>
         </span>
       </el-checkbox>
     </el-checkbox-group>
@@ -151,8 +157,12 @@ const showAnswerBlock = computed(() => props.readonly && props.review !== null);
 
 function optionClass(index: number): string[] {
   if (!props.review) return [];
-  if (props.review.correct.includes(index)) return ["is-answer-correct"];
-  return props.review.selected.includes(index) ? ["is-answer-wrong"] : [];
+  const selected = props.review.selected.includes(index);
+  const classes: string[] = [];
+  if (props.review.correct.includes(index)) classes.push("is-answer-correct");
+  else if (selected) classes.push("is-answer-wrong");
+  if (selected) classes.push("is-answer-selected");
+  return classes;
 }
 
 function handleChoiceChange(indexes: number[]): void {
@@ -173,9 +183,9 @@ function handleBlankChange(index: number, value: string): void {
 <style scoped>
 .question-renderer__stem {
   font-size: 15px;
-  font-weight: 600;
-  line-height: 1.65;
-  letter-spacing: -0.005em;
+  font-weight: 400;
+  line-height: 1.75;
+  letter-spacing: 0;
   margin-bottom: 14px;
   color: var(--ink);
 }
@@ -188,10 +198,10 @@ function handleBlankChange(index: number, value: string): void {
 
 .question-renderer__options :deep(.el-checkbox) {
   height: auto;
-  min-height: 40px;
+  min-height: 46px;
   margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--border-strong);
+  padding: 12px 16px;
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--surface);
   align-items: flex-start;
@@ -222,12 +232,18 @@ function handleBlankChange(index: number, value: string): void {
   color: var(--green-ink) !important;
 }
 
-.question-renderer__options :deep(.el-checkbox.is-answer-correct .el-checkbox__inner) {
+/* 正确答案但没选：只描绿边，不画勾，避免和「你的选择」混淆 */
+.question-renderer__options :deep(.el-checkbox.is-answer-correct:not(.is-answer-selected) .el-checkbox__inner) {
+  background: transparent !important;
+  border-color: var(--green-ink) !important;
+}
+
+.question-renderer__options :deep(.el-checkbox.is-answer-correct.is-answer-selected .el-checkbox__inner) {
   background: var(--green-ink) !important;
   border-color: var(--green-ink) !important;
 }
 
-.question-renderer__options :deep(.el-checkbox.is-answer-correct .el-checkbox__inner::after) {
+.question-renderer__options :deep(.el-checkbox.is-answer-correct.is-answer-selected .el-checkbox__inner::after) {
   content: "";
   position: absolute;
   top: 2px;
@@ -279,8 +295,16 @@ function handleBlankChange(index: number, value: string): void {
 
 .question-renderer__option-mark {
   display: inline-flex;
+  align-items: center;
   flex: none;
+  gap: 4px;
   margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.question-renderer__option-mark .el-icon {
   font-size: 16px;
 }
 

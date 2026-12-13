@@ -189,29 +189,36 @@
           <article v-for="item in resultItems" :key="item.question.questionId"
             class="panel question-card result-question"
             :class="'result-question--' + statusOf(item).tone">
-            <header class="inline">
-              <strong>第 {{ item.index + 1 }} 题</strong>
-              <span class="type-chip">{{ typeLabels[item.question.questionType] }}</span>
-              <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
-              <el-tag class="result-status" :type="statusOf(item).type" effect="light" round>
-                {{ statusOf(item).label }}
-              </el-tag>
-              <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
+            <header class="result-question__head">
+              <div class="result-question__meta">
+                <strong>第 {{ item.index + 1 }} 题</strong>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span>{{ typeLabels[item.question.questionType] }}</span>
+                <span v-if="item.question.difficulty && item.question.difficulty !== '未知'" class="level">{{ item.question.difficulty }}</span>
+              </div>
+              <div class="result-question__verdict">
+                <el-tag class="result-status" :type="statusOf(item).type" effect="light" round>
+                  {{ statusOf(item).label }}
+                </el-tag>
+                <b class="result-question__score">{{ item.grade?.score ?? 0 }} 分</b>
+              </div>
             </header>
             <p v-if="item.question.reviewDegraded" class="hint">本题出卷时未完成独立核题。</p>
             <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly
               :review="reviewState(item.question, item.answer, item.rawGrade)" />
-            <div v-if="showFeedback(item)" class="result-note result-note--ai">
-              <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
-              <p>{{ item.grade?.feedback }}</p>
+            <div v-if="showFeedback(item) || item.grade?.explanation" class="result-note result-note--review">
+              <div v-if="showFeedback(item)" class="result-note__section">
+                <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
+                <p>{{ item.grade?.feedback }}</p>
+              </div>
+              <div v-if="item.grade?.explanation" class="result-note__section">
+                <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
+                <p>{{ item.grade.explanation }}</p>
+              </div>
             </div>
             <div v-if="item.grade?.reference" class="result-note result-note--answer">
               <span class="result-note__label"><el-icon><CircleCheckFilled /></el-icon>参考答案</span>
               <p>{{ item.grade.reference }}</p>
-            </div>
-            <div v-if="item.grade?.explanation" class="result-note result-note--explain">
-              <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
-              <p>{{ item.grade.explanation }}</p>
             </div>
           </article>
         </section>
@@ -237,7 +244,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="reviewVisible" title="逐题回顾" class="review-dialog" width="min(800px, 94vw)" top="6vh" destroy-on-close>
+    <el-dialog v-model="reviewVisible" title="逐题回顾" class="review-dialog" width="860px" top="6vh" destroy-on-close>
       <template v-if="review">
         <el-alert v-if="review.questions.some(q => q.reviewDegraded)" type="warning" :closable="false"
           title="出卷时核题服务暂不可用，部分题目只完成了程序校验。" />
@@ -264,17 +271,19 @@
             <p v-if="item.question.reviewDegraded" class="hint">本题出卷时未完成独立核题。</p>
             <QuestionRenderer :question="publicQuestion(item.question)" :model-value="item.answer" readonly
               :review="reviewState(item.question, item.answer, item.rawGrade)" />
-            <div v-if="showFeedback(item)" class="result-note result-note--ai">
-              <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
-              <p>{{ item.grade?.feedback }}</p>
+            <div v-if="showFeedback(item) || item.grade?.explanation" class="result-note result-note--review">
+              <div v-if="showFeedback(item)" class="result-note__section">
+                <span class="result-note__label"><el-icon><ChatLineSquare /></el-icon>批改点评</span>
+                <p>{{ item.grade?.feedback }}</p>
+              </div>
+              <div v-if="item.grade?.explanation" class="result-note__section">
+                <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
+                <p>{{ item.grade.explanation }}</p>
+              </div>
             </div>
             <div v-if="item.grade?.reference" class="result-note result-note--answer">
               <span class="result-note__label"><el-icon><CircleCheckFilled /></el-icon>参考答案</span>
               <p>{{ item.grade.reference }}</p>
-            </div>
-            <div v-if="item.grade?.explanation" class="result-note result-note--explain">
-              <span class="result-note__label"><el-icon><Reading /></el-icon>解析</span>
-              <p>{{ item.grade.explanation }}</p>
             </div>
           </el-collapse-item>
         </el-collapse>

@@ -70,7 +70,11 @@ describe("QuestionRenderer", () => {
     });
     const options = wrapper.findAll(".el-checkbox");
     expect(options[0]!.classes()).toContain("is-answer-correct");
+    expect(options[0]!.classes()).not.toContain("is-answer-selected");
     expect(options[1]!.classes()).toContain("is-answer-wrong");
+    expect(options[1]!.classes()).toContain("is-answer-selected");
+    expect(options[0]!.text()).toContain("正确答案");
+    expect(options[1]!.text()).toContain("你的选择");
   });
 
   it("回顾态用静态作答块替代只读输入框", () => {
