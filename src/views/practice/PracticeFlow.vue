@@ -47,7 +47,8 @@
               </div>
             </section>
 
-            <section class="panel range" aria-labelledby="material-step">
+            <section class="panel range" :class="{ 'is-active': !!courseId && loadedCourseId === courseId }"
+              aria-labelledby="material-step">
               <div class="inline spread">
                 <h2 id="material-step"><span class="step">2</span>{{ isExam ? "确认考试范围" : "选择知识点" }}</h2>
                 <el-button v-if="!isExam && (selected.length || fullChapterAvailable)" link type="primary"
