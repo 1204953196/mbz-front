@@ -58,6 +58,22 @@ describe("QuestionRenderer", () => {
     expect(wrapper.find("textarea").exists()).toBe(true);
   });
 
+  it("场景题先显示场景材料，再显示问题", () => {
+    const wrapper = mount(QuestionRenderer, {
+      props: {
+        question: {
+          ...baseQuestion,
+          questionType: "scenario",
+          scenario: "某团队准备启动一个新的深度学习项目。",
+          stem: "请结合两个框架给出选型建议。"
+        }
+      },
+      global: { plugins: [ElementPlus] }
+    });
+    const text = wrapper.text();
+    expect(text.indexOf("某团队准备启动")).toBeLessThan(text.indexOf("请结合两个框架"));
+  });
+
   it("交卷回顾把正确选项标绿、错选项标红", () => {
     const wrapper = mount(QuestionRenderer, {
       props: {

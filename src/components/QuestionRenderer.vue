@@ -1,5 +1,9 @@
 <template>
   <div class="question-renderer">
+    <!-- 场景材料必须在问题之前，先交代背景，再呈现要回答的问题。 -->
+    <div v-if="branch === 'scenario'" class="question-renderer__scenario">
+      {{ question.scenario ?? "" }}
+    </div>
     <div class="question-renderer__stem">{{ question.stem }}</div>
 
     <!-- 不定项选择（multi_choice） -->
@@ -70,7 +74,6 @@
 
     <!-- 场景题（scenario） -->
     <template v-else-if="branch === 'scenario'">
-      <div class="question-renderer__scenario">{{ question.scenario ?? "" }}</div>
       <div v-if="showAnswerBlock" class="question-renderer__answer" :class="{ 'is-empty': !textAnswer.trim() }">
         <span class="question-renderer__answer-label"><el-icon><EditPen /></el-icon>你的作答</span>
         <p>{{ textAnswer.trim() || "未作答" }}</p>

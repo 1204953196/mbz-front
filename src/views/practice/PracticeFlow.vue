@@ -86,15 +86,24 @@
                     </div>
                     <el-checkbox-group v-model="selected" class="video-list" :disabled="busy" aria-label="练习知识点">
                       <template v-for="(material,index) in chapterMaterials" :key="material.videoId">
-                        <el-checkbox :value="material.videoId" :disabled="!canToggleMaterial(material, index)"
-                          :title="material.title" :aria-label="material.title">
+                        <el-checkbox :value="material.videoId"
+                          :title="material.title" :aria-label="material.title"
+                          @click.capture="guardMaterial(material, index, $event)"
+                          @keydown.capture="guardMaterialKey(material, index, $event)">
                           <span class="ordinal" aria-hidden="true" :data-index="serial(index)"></span>
                           <span class="topic-name">{{ displayTitle(material.title, index) }}</span>
-                          <small v-if="!material.courseDocument.trim()">缺少课件</small>
-                          <small v-else><el-icon><Clock /></el-icon>{{ durationLabel(material.durationSeconds) }}</small>
+                          <span class="row-meta">
+                            <small v-if="material.courseDocument.trim()" class="duration">
+                              <el-icon><Clock /></el-icon>{{ durationLabel(material.durationSeconds) }}
+                            </small>
+                            <small v-else class="missing">缺少课件</small>
+                          </span>
                         </el-checkbox>
                       </template>
                     </el-checkbox-group>
+                    <p v-if="missingDocumentCount" class="hint missing-hint">
+                      其中 {{ missingDocumentCount }} 个知识点在课程平台没有正文，标记为「缺少课件」，暂不能用于练习。
+                    </p>
                   </template>
                 </template>
               </template>
@@ -311,7 +320,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import StudyLandscape from "./StudyLandscape.vue";
 import { ArrowRight, Calendar, ChatLineSquare, Check, CircleCheckFilled, Clock, Collection, DataAnalysis,
   Document, DocumentChecked, EditPen, Filter, Loading, Reading, RefreshLeft, Right, Search, Trophy } from "@element-plus/icons-vue";
-import { ElMessageBox } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { ApiError, ErrorCode } from "@/api/http";
 
 import { practiceApi } from "@/api/practice";
@@ -425,6 +434,9 @@ function chapterLabel(id: string, index: number): string {
   return "章节 " + (index + 1) + (firstTitle ? " · " + firstTitle : "");
 }
 const chapterMaterials = computed(() => eligible.value.filter(row => row.chapterId === chapterId.value));
+const missingDocumentCount = computed(() =>
+  chapterMaterials.value.filter(row => !row.courseDocument.trim()).length
+);
 const selectableIds = computed(() => chapterMaterials.value.filter(row => row.courseDocument.trim()).map(row => row.videoId));
 const fullChapterAvailable = computed(() => selectableIds.value.length > 0 && selectableIds.value.length === chapterMaterials.value.length);
 const selectedPositions = computed(() => chapterMaterials.value.flatMap((row, index) =>
@@ -499,6 +511,32 @@ function canToggleMaterial(material: CourseMaterial, index: number): boolean {
   const first = positions[0]!;
   const last = positions.at(-1)!;
   return index === first || index === last || index === first - 1 || index === last + 1;
+}
+
+/** 同一时间只显示一条原因提示，重复点击不叠加，也不显示计数角标。 */
+let materialNoticeOpen = false;
+function showMaterialNotice(message: string): void {
+  if (materialNoticeOpen) return;
+  materialNoticeOpen = true;
+  ElMessage({
+    type: "warning",
+    duration: 1600,
+    message,
+    onClose: () => { materialNoticeOpen = false; }
+  });
+}
+
+function guardMaterial(material: CourseMaterial, index: number, event: Event): void {
+  if (canToggleMaterial(material, index)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  showMaterialNotice(
+    material.courseDocument.trim() ? "请在同一章节内连续选择课件" : "缺少课件，无法选择该知识点"
+  );
+}
+
+function guardMaterialKey(material: CourseMaterial, index: number, event: KeyboardEvent): void {
+  if (event.key === " " || event.key === "Enter") guardMaterial(material, index, event);
 }
 function revealQuestion(id: string): void { document.getElementById("question-" + id)?.scrollIntoView({ block: "start" }); }
 function hasAnswer(value?: AnswerValue | null): boolean {
@@ -606,7 +644,7 @@ async function loadSession(): Promise<void> {
     await store.connect();
   });
   if (!error.value) {
-    selectOnlyCourse();
+    selectFirstCourse();
     await refreshPending();
   }
 }
@@ -776,15 +814,15 @@ watch(tab, (value) => {
   if (value === "history") void loadHistory();
   else if (phase.value === "setup") void refreshPending();
 });
-// 只有一门已购课程时直接展示章节，生成试卷仍须学生主动点击。
-function selectOnlyCourse(): void {
-  const [only] = store.courses;
-  if (only && store.courses.length === 1 && !courseId.value) chooseCourse(only.id);
+// 默认选中第一门已购课程并加载章节，生成试卷仍须学生主动点击。
+function selectFirstCourse(): void {
+  const [first] = store.courses;
+  if (first && !courseId.value) chooseCourse(first.id);
 }
 onMounted(() => {
   if (!store.studentId && !store.demoMode) void loadSession();
   else {
-    selectOnlyCourse();
+    selectFirstCourse();
     void refreshPending();
   }
 });
