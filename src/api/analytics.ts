@@ -22,6 +22,23 @@ export const analyticsApi = {
     if (!studentId.trim()) {
       return Promise.reject(new Error("当前登录学员 ID 为空"));
     }
+    // 本地点测：真实账号只有 1 门课，切不到多模块/多知识点交互，
+    // `/analytics?mock=1` 时用固定数据把 3 门课 × 7 天铺满（仅 DEV 生效）。
+    if (import.meta.env.DEV) {
+      return import("./analyticsFixture").then(async (fixture) => {
+        const board = fixture.analyticsFixtureBoard();
+        if (!board) {
+          return request<AnalyticsBoardResponse>({
+            method: "GET",
+            url: "/analytics/student/" + encodeURIComponent(studentId),
+            headers: token.trim() ? { token } : undefined
+          });
+        }
+        // 留一点网络延迟，加载态与「刷新数据」按钮才有真实手感。
+        await new Promise((resolve) => setTimeout(resolve, 260));
+        return board;
+      });
+    }
     return request<AnalyticsBoardResponse>({
       method: "GET",
       url: "/analytics/student/" + encodeURIComponent(studentId),
