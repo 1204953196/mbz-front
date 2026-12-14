@@ -30,10 +30,6 @@
           <dt>时长</dt>
           <dd>{{ durationText }}</dd>
         </div>
-        <div class="course-card__meta-item">
-          <dt>价格</dt>
-          <dd>{{ priceText }}</dd>
-        </div>
       </dl>
     </div>
   </article>
@@ -49,10 +45,10 @@ import type { CourseCardProps } from "@/types";
  * 课程卡片（组长维护）。
  *
  * 展示口径：
- * - 标题 / 简介 / 课时 / 时长 / 价格，都来自对方课程列表接口的同名字段；
+ * - 标题 / 简介 / 课时 / 时长来自对方课程列表接口的同名字段；
  * - 简介先经 stripHtmlToText 转纯文本，再用 CSS 两行截断；
  * - 时长按 duration / 60 换算成分钟展示，**秒数本身不取整**；
- * - 价格 0 展示「免费」；
+ * - 不展示价格（数据字段保留在接口契约中，仅卡片不渲染）；
  * - 封面加载失败时回退到标题首字占位，不留破图；
  * - 卡片**只做展示**：不含链接与按钮，不跳转播放器，也不涉及视频。
  */
@@ -83,10 +79,6 @@ const durationText = computed<string>(() => {
   const minutes = toDurationMinutes(props.course.duration);
   return minutes > 0 ? minutes.toFixed(1) + " 分钟" : "—";
 });
-
-const priceText = computed<string>(() =>
-  props.course.price > 0 ? "¥" + props.course.price.toFixed(2) : "免费"
-);
 </script>
 
 <style scoped>

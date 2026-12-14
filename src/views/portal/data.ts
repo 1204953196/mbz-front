@@ -1,23 +1,20 @@
 /**
- * 门户官网静态数据（组长维护）
+ * 门户官网静态展示数据（组长维护）
  * ------------------------------------------------------------------
  * 页面结构口径（2026-12-11 改版）：门户官网是**对外获客层**，
- * 只放品牌主张、平台能力、课程与师资，以及访客客服入口。
+ * 只放品牌主张、平台能力、师资，以及访客客服入口。
+ *
+ * 首页「热门课程」的数据不在此文件维护：它与「所有课程」页共用
+ * api/mbzEdu.ts -> fetchFrontCourseList（只取第一页前 5 门），
+ * 由 CourseCard 统一渲染，保证两处课程内容与展示一致。
  *
  * 原先挂在首页的「我的课程学习进度」「资料库」两块已移除：
  * - 学习进度与学情看板（/analytics）、练习历史（/practice）重合；
  * - 资料库与练习视频、考试内容来源重合。
  * 它们的归属是登录后的功能页，不是官网首页。
- *
- * 真实接入接口后由对应领域 owner 用真实数据替换，字段以 02 文档冻结契约为准。
  */
 
-import type {
-  PortalBannerSlide,
-  PortalCapabilityCard,
-  PortalCourseCard,
-  PortalTeacherCard
-} from "@/types";
+import type { PortalBannerSlide, PortalCapabilityCard, PortalTeacherCard } from "@/types";
 
 export const portalBanners: PortalBannerSlide[] = [
   {
@@ -82,53 +79,6 @@ export const portalCapabilities: PortalCapabilityCard[] = [
     points: ["画像五项指标", "章节日期趋势折线", "薄弱点前三与建议"],
     route: "/analytics",
     theme: "light"
-  }
-];
-
-export const portalCourses: PortalCourseCard[] = [
-  {
-    courseId: "1947866074820304898",
-    title: "Transformer 热身赛",
-    summary: "从架构到训练原理，配合章节练习与自动判分，边学边练。",
-    teacher: "凤雏老师",
-    price: 99,
-    lessonCount: 24,
-    tags: ["大模型", "Transformer"],
-    theme: "graphite",
-    image: "/images/mbz/course-transformer.jpg"
-  },
-  {
-    courseId: "2014626224582877186",
-    title: "国产大模型算力架构设计",
-    summary: "迁移、微调与部署全链路，打通国产大模型工程化落地。",
-    teacher: "王老师",
-    price: 129,
-    lessonCount: 36,
-    tags: ["大模型", "算力", "部署"],
-    theme: "silver",
-    image: "/images/mbz/course-llm-arch.jpg"
-  },
-  {
-    courseId: "2033791137406443522",
-    title: "杏林知识图谱实战",
-    summary: "抽取、融合与查询全流程，配合 SQL 练习即时反馈。",
-    teacher: "娜娜老师",
-    price: 79,
-    lessonCount: 18,
-    tags: ["知识图谱", "实战"],
-    theme: "accent",
-    image: "/images/mbz/course-xinglin.jpg"
-  },
-  {
-    courseId: "2033792899345473538",
-    title: "LangChain 与 Agent 全栈实战",
-    summary: "智能体开发、核心架构与项目部署，零基础也能跟上。",
-    teacher: "Bruce 老师",
-    price: 149,
-    lessonCount: 40,
-    tags: ["Agent", "LangChain", "全栈"],
-    theme: "sand",
-    image: "/images/mbz/course-langchain.jpg"
   }
 ];
 

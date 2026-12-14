@@ -7,6 +7,7 @@ import { createRouter, createMemoryHistory, type Router } from "vue-router";
 import appRouter from "@/router";
 import CourseCard from "@/components/courses/CourseCard.vue";
 import CourseListPanel from "@/components/courses/CourseListPanel.vue";
+import PortalHomeView from "@/views/portal/PortalHomeView.vue";
 import { appNavGroups, appNavItems } from "@/config/navigation";
 import { usePortalStore } from "@/stores/portal";
 import { clearSessionAccount } from "@/utils/portalSession";
@@ -238,12 +239,14 @@ describe("CourseCard", () => {
     return mount(CourseCard, { props: { course } });
   }
 
-  it("展示标题、课时、时长与价格（0 元显示免费）", () => {
+  it("展示标题、课时与时长，不展示价格或价格占位", () => {
     const wrapper = mountCard(sampleCourse);
     expect(wrapper.find(".course-card__title").text()).toBe(sampleCourse.title);
     expect(wrapper.text()).toContain("8 节");
     expect(wrapper.text()).toContain((5293 / 60).toFixed(1) + " 分钟");
-    expect(wrapper.text()).toContain("免费");
+    expect(wrapper.findAll(".course-card__meta-item")).toHaveLength(2);
+    expect(wrapper.text()).not.toContain("价格");
+    expect(wrapper.text()).not.toContain("免费");
   });
 
   it("卡片只做展示：不含链接、按钮与「去学习」", () => {
@@ -396,5 +399,72 @@ describe("课程路由与导航", () => {
       expect(known.has(item.path)).toBe(true);
       expect(item.requiresAuth).toBe(true);
     }
+  });
+});
+
+describe("门户首页热门课程（与所有课程同源）", () => {
+  function makeCourse(id: string, title: string): MbzEduCourseItem {
+    return { ...sampleCourse, id, title };
+  }
+
+  async function mountHome(): Promise<ReturnType<typeof mount>> {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", component: PortalHomeView },
+        { path: "/courses", component: { template: "<div />" } },
+        { path: "/home", component: { template: "<div />" } },
+        { path: "/chat", component: { template: "<div />" } },
+        { path: "/practice", component: { template: "<div />" } },
+        { path: "/analytics", component: { template: "<div />" } },
+        { path: "/login", component: { template: "<div />" } }
+      ]
+    });
+    await router.push("/");
+    await router.isReady();
+    return mount(PortalHomeView, { global: { plugins: [ElementPlus, router, pinia] } });
+  }
+
+  it("调用与所有课程相同的接口，只展示前 5 门且内容与列表页一致", async () => {
+    const nine = Array.from({ length: 9 }, (_, index) =>
+      makeCourse(String(index + 1), `课程 ${index + 1}`)
+    );
+    frontMock.mockResolvedValue(pageOf(nine, nine.length));
+
+    const wrapper = await mountHome();
+    await flushPromises();
+
+    expect(frontMock).toHaveBeenCalledWith(1, 5);
+    const titles = wrapper.findAll(".course-card__title").map((node) => node.text());
+    expect(titles).toEqual(nine.slice(0, 5).map((course) => course.title));
+    expect(wrapper.findAll(".course-card")).toHaveLength(5);
+  });
+
+  it("课程不足 5 门时按实际数量展示，不占位补齐", async () => {
+    const two = [makeCourse("1", "课程 A"), makeCourse("2", "课程 B")];
+    frontMock.mockResolvedValue(pageOf(two));
+
+    const wrapper = await mountHome();
+    await flushPromises();
+
+    expect(wrapper.findAll(".course-card")).toHaveLength(2);
+    expect(wrapper.text()).not.toContain("暂无课程");
+  });
+
+  it("无课程给空态，接口失败只在本区块提示且不阻断首页", async () => {
+    frontMock.mockResolvedValue(pageOf([]));
+    let wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.text()).toContain("暂无课程");
+    expect(wrapper.find("#teachers").exists()).toBe(true);
+    wrapper.unmount();
+
+    frontMock.mockRejectedValueOnce(new MbzEduApiError(-1, "课程服务暂不可用"));
+    wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.text()).toContain("课程服务暂不可用");
+    expect(wrapper.find("#teachers").exists()).toBe(true);
   });
 });
