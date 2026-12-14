@@ -160,7 +160,7 @@ describe("学情看板", () => {
     wrapper.unmount();
   });
 
-  it("没有视频样本时视频完成度显示为空值", async () => {
+  it("不再展示视频完成度卡片", async () => {
     vi.mocked(analyticsApi.student).mockResolvedValueOnce({
       ...board,
       profile: {
@@ -188,7 +188,10 @@ describe("学情看板", () => {
     });
     await flushPromises();
 
-    expect(wrapper.text()).toContain("—");
+    // 上游课程平台只有课件目录、没有观看进度，因此不再展示完成度。
+    expect(wrapper.text()).not.toContain("视频完成度");
+    expect(wrapper.text()).not.toContain("个视频");
+    expect(wrapper.text()).toContain("已购课程");
     wrapper.unmount();
   });
 });
