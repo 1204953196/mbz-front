@@ -91,9 +91,9 @@ describe("学情看板", () => {
     setActivePinia(pinia);
     const store = useAnalyticsStore(pinia);
 
-    await store.load("2130590644638494722");
+    await store.load("2130590644638494722", "course-token");
 
-    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722");
+    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722", "course-token");
     expect(store.profile?.overallAccuracy).toBe(0.75);
     expect(store.trend).toHaveLength(2);
     expect(store.weakPoints[0].chapterTitle).toBe("Go 基础");
@@ -111,7 +111,7 @@ describe("学情看板", () => {
     await flushPromises();
 
     expect(analyticsApi.memberId).toHaveBeenCalledWith("course-token");
-    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722");
+    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722", "course-token");
     expect(wrapper.text()).toContain("75.0%");
     expect(wrapper.text()).toContain("0.80");
     expect(wrapper.text()).toContain("Go 基础");

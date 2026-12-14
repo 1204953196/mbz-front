@@ -281,7 +281,8 @@ async function loadBoard(): Promise<void> {
       throw new Error("未找到当前登录学员，请重新登录课程平台");
     }
     session.setStudentId(studentId);
-    await store.load(studentId);
+    // 课程平台会话透传给后端：已购课程与课件数必须读真实接口，不能读空缓存表。
+    await store.load(studentId, portal.token);
     await nextTick();
     drawChart();
   } catch (reason) {
