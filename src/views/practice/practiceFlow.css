@@ -21,9 +21,14 @@ h2 .el-icon { font-size:21px; color:var(--accent); }
 small,.hint { font-size:13px; color:var(--ink-3); }
 .inline { display:flex; align-items:center; gap:10px; }
 .spread { justify-content:space-between; flex-wrap:wrap; }
-.notice,.practice-flow > .el-alert { margin-bottom:16px; }
-.notice { position:sticky; top:8px; z-index:30; }
-.notice .el-alert { flex:1; box-shadow:0 6px 18px #22365c14; }
+.practice-flow > .el-alert { margin-bottom:16px; }
+/* 页面错误提示悬浮在内容上方，不占文档流，也不把顶部内容顶下去。 */
+.notice {
+  position:fixed; top:76px; left:50%; transform:translateX(-50%);
+  width:min(760px,calc(100vw - 32px)); z-index:3000; margin:0;
+  display:flex; align-items:center; gap:10px;
+}
+.notice .el-alert { flex:1; box-shadow:0 12px 32px #22365c2e; border-radius:12px; }
 .practice-flow .el-button { font-family:inherit; margin:0; }
 .practice-flow .el-button--primary { --el-button-text-color:var(--accent); --el-button-hover-text-color:var(--accent); }
 .practice-flow .el-button--primary:not(.is-link,.is-text) {
@@ -146,7 +151,12 @@ h1 { font-size:20px; letter-spacing:-.02em; line-height:1.35; font-weight:700; }
 .video-list :deep(.el-checkbox__inner) { width:16px; height:16px; border-radius:5px; }
 .video-list :deep(.el-checkbox__inner::after) { top:2px; left:5px; width:4px; height:8px; }
 .video-list :deep(.el-checkbox:not(.is-disabled):hover),.video-list :deep(.el-checkbox:focus-within) { border-color:var(--line); border-radius:8px; background:var(--wash); }
-.video-list :deep(.el-checkbox.is-disabled:not(.is-checked)) { color:var(--ink-3); background:transparent; }
+/* 连续选择限制下的不可选行与普通未选行保持同一视觉，只禁用交互。 */
+.video-list :deep(.el-checkbox.is-disabled:not(.is-checked)) { color:var(--ink); background:transparent; }
+.video-list :deep(.el-checkbox.is-disabled:not(.is-checked) .el-checkbox__label) { color:var(--ink); }
+.video-list :deep(.el-checkbox.is-disabled:not(.is-checked) .el-checkbox__inner) {
+  background:var(--surface); border-color:var(--border);
+}
 .video-list :deep(.el-checkbox.is-checked) {
   color:var(--accent); border-color:var(--line); border-radius:8px; background:var(--wash);
   --el-checkbox-disabled-checked-input-fill:var(--action);
@@ -158,6 +168,9 @@ h1 { font-size:20px; letter-spacing:-.02em; line-height:1.35; font-weight:700; }
 .ordinal { color:var(--ink-3); font:500 11px var(--font-mono); font-variant-numeric:tabular-nums; }
 .material-list .ordinal { background:var(--wash); padding:6px; color:var(--accent); border-radius:6px; }
 .video-list small,.material-list .el-icon { display:flex; align-items:center; gap:5px; margin-left:auto; white-space:nowrap; font-size:11px; font-variant-numeric:tabular-nums; }
+.video-list .row-meta { display:flex; align-items:center; gap:8px; margin-left:auto; white-space:nowrap; }
+.video-list .row-meta small { margin-left:0; }
+.missing-hint { margin-top:8px; }
 .material-list .el-icon { color:var(--accent); font-size:17px; }
 .summary,.answer-card { position:sticky; top:0; }
 .metrics { display:grid; grid-template-columns:1fr 1fr; margin:16px 0; background:var(--wash); border-radius:14px; padding:14px 0; font-size:13px; color:var(--ink-2); }
@@ -315,7 +328,7 @@ h1 { font-size:20px; letter-spacing:-.02em; line-height:1.35; font-weight:700; }
 }
 @media(max-width:900px) {
   .question-card { scroll-margin-top:134px; }
-  .notice,.grading-banner { top:122px; z-index:12; }
+  .grading-banner { top:122px; z-index:12; }
   .summary,.answer-card { top:126px; }
 }
 @media(max-width:750px) {
