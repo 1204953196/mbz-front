@@ -15,6 +15,7 @@ import {
   MBZ_EDU_TOKEN_EXPIRED_CODE,
   MbzEduApiError,
   isTokenExpired,
+  resolveLocalCourseCover,
   readCourseItem,
   readCoursePage,
   stripHtmlToText,
@@ -189,6 +190,49 @@ describe("toDurationMinutes", () => {
   });
 });
 
+describe("resolveLocalCourseCover", () => {
+  it("按课程主题映射到本地封面（具体主题优先于通用 Spring）", () => {
+    expect(resolveLocalCourseCover("第五模块: Transformer热身赛")).toBe("/images/covers/transformer.jpg");
+    expect(resolveLocalCourseCover("第八模块：国产大模型算力架构设计")).toBe("/images/covers/llm-arch.jpg");
+    expect(resolveLocalCourseCover("第十模块：大模型微调技术")).toBe("/images/covers/llm-finetune.jpg");
+    expect(resolveLocalCourseCover("第十一模块：LangChain与Agent全栈实战")).toBe("/images/covers/langchain.jpg");
+    expect(resolveLocalCourseCover("SpringBoot精讲(孙老师第2版本)")).toBe("/images/covers/springboot.jpg");
+    expect(resolveLocalCourseCover("SpringSecurity框架")).toBe("/images/covers/springsecurity.jpg");
+    expect(resolveLocalCourseCover("Spring+SpringMVC+SSM项目")).toBe("/images/covers/spring.jpg");
+  });
+
+  it("JavaSE 六个部分轮换三张封面，避免同页连续重复", () => {
+    expect(resolveLocalCourseCover("JavaSE 第一部分")).toBe("/images/covers/javase-1.jpg");
+    expect(resolveLocalCourseCover("JavaSE 第二部分")).toBe("/images/covers/javase-2.jpg");
+    expect(resolveLocalCourseCover("JavaSE 第三部分")).toBe("/images/covers/javase-3.jpg");
+    expect(resolveLocalCourseCover("JavaSE 第四部分")).toBe("/images/covers/javase-1.jpg");
+    expect(resolveLocalCourseCover("JavaSE第五部分")).toBe("/images/covers/javase-2.jpg");
+    expect(resolveLocalCourseCover("JavaSE第六部分")).toBe("/images/covers/javase-3.jpg");
+  });
+
+  it("接口课程库全部 38 门课程均可命中本地封面", () => {
+    const titles = [
+      "第五模块: Transformer热身赛", "第八模块：国产大模型算力架构设计", "第九模块：杏林知识图谱",
+      "第十模块：大模型微调技术", "大模型工程化落地算法引擎", "第十一模块：LangChain与Agent全栈实战",
+      "JavaSE 第一部分", "JavaSE 第二部分", "JavaSE 第三部分", "JavaSE 第四部分",
+      "JavaSE第五部分", "JavaSE第六部分", "SpringBoot精讲(孙老师第2版本)", "Git版本控制工具",
+      "Elasticsearch技术", "分布式微服务项目", "Spring+SpringMVC+SSM项目", "Linux实操精讲",
+      "MYSQL技术", "Redis技术精讲", "JDBC技术精讲(最新版本)", "JavaScript其他框架",
+      "SpringBoot实战项目（物业管理系统）", "SpringSecurity框架", "SpringCloud微服务开发",
+      "VueJS深度讲解", "RabbitMQ消息中间件(最新版本)", "Docker实战分析", "每章作业详解",
+      "HTML +CSS基础（最新版本）", "JavaScript+jQuery(最新版)", "JSP+Servlet 技术（最新版）"
+    ];
+    for (const title of titles) {
+      expect(resolveLocalCourseCover(title)).toMatch(/^\/images\/covers\/.+\.jpg$/);
+    }
+  });
+
+  it("空标题与未知主题返回空串，由卡片回退到原始封面", () => {
+    expect(resolveLocalCourseCover("")).toBe("");
+    expect(resolveLocalCourseCover("自定义未分类课程")).toBe("");
+  });
+});
+
 describe("CourseCard", () => {
   function mountCard(course: MbzEduCourseItem) {
     return mount(CourseCard, { props: { course } });
@@ -219,10 +263,15 @@ describe("CourseCard", () => {
     expect(wrapper.find(".course-card__summary").text()).toBe("安全文本");
   });
 
-  it("无封面时回退到标题首字占位", () => {
-    const wrapper = mountCard({ ...sampleCourse, cover: "" });
+  it("无封面且未命中本地主题时回退到标题首字占位", () => {
+    const wrapper = mountCard({ ...sampleCourse, title: "未分类课程", cover: "" });
     expect(wrapper.find("img").exists()).toBe(false);
-    expect(wrapper.find(".course-card__cover-fallback").text()).toBe("第");
+    expect(wrapper.find(".course-card__cover-fallback").text()).toBe("未");
+  });
+
+  it("封面优先使用本地化图片，避开失效的 OSS 防盗链链接", () => {
+    const wrapper = mountCard(sampleCourse);
+    expect(wrapper.find("img").attributes("src")).toBe("/images/covers/transformer.jpg");
   });
 });
 
