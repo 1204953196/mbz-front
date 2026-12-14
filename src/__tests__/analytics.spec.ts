@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { analyticsApi } from "@/api/analytics";
 import { useAnalyticsStore } from "@/stores/analytics";
 import { usePortalStore } from "@/stores/portal";
+import { usePracticeStore } from "@/stores/practice";
 import AnalyticsBoardView from "@/views/analytics/AnalyticsBoardView.vue";
 
 vi.mock("@/api/analytics", () => ({
@@ -90,9 +91,9 @@ describe("学情看板", () => {
     setActivePinia(pinia);
     const store = useAnalyticsStore(pinia);
 
-    await store.load("2130590644638494722");
+    await store.load("2130590644638494722", "course-token");
 
-    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722");
+    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722", "course-token");
     expect(store.profile?.overallAccuracy).toBe(0.75);
     expect(store.trend).toHaveLength(2);
     expect(store.weakPoints[0].chapterTitle).toBe("Go 基础");
@@ -110,7 +111,7 @@ describe("学情看板", () => {
     await flushPromises();
 
     expect(analyticsApi.memberId).toHaveBeenCalledWith("course-token");
-    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722");
+    expect(analyticsApi.student).toHaveBeenCalledWith("2130590644638494722", "course-token");
     expect(wrapper.text()).toContain("75.0%");
     expect(wrapper.text()).toContain("0.80");
     expect(wrapper.text()).toContain("Go 基础");
@@ -120,6 +121,27 @@ describe("学情看板", () => {
     expect(wrapper.text()).toContain("变量作用域");
     expect(wrapper.text()).toContain("多选题");
     expect(wrapper.find(".trend-chart").exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("演示模式下不会拿本地桩学员去查真实库", async () => {
+    // DEV + admin 且门户没有 token 时，练习 store 处于演示模式，studentId 是桩值 9300001。
+    // 学情看板不允许拿桩 ID 去查真实库，此时应提示重新登录而不是发请求。
+    const pinia = createPinia();
+    const portal = usePortalStore(pinia);
+    const practice = usePracticeStore(pinia);
+    portal.login("admin", "");
+    expect(practice.demoMode).toBe(true);
+    expect(practice.studentId).toBe("9300001");
+
+    const wrapper = mount(AnalyticsBoardView, {
+      global: { plugins: [pinia, ElementPlus] }
+    });
+    await flushPromises();
+
+    expect(analyticsApi.memberId).not.toHaveBeenCalled();
+    expect(analyticsApi.student).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("未找到当前登录学员");
     wrapper.unmount();
   });
 
@@ -138,7 +160,7 @@ describe("学情看板", () => {
     wrapper.unmount();
   });
 
-  it("没有视频样本时视频完成度显示为空值", async () => {
+  it("不再展示视频完成度卡片", async () => {
     vi.mocked(analyticsApi.student).mockResolvedValueOnce({
       ...board,
       profile: {
@@ -166,7 +188,10 @@ describe("学情看板", () => {
     });
     await flushPromises();
 
-    expect(wrapper.text()).toContain("—");
+    // 上游课程平台只有课件目录、没有观看进度，因此不再展示完成度。
+    expect(wrapper.text()).not.toContain("视频完成度");
+    expect(wrapper.text()).not.toContain("个视频");
+    expect(wrapper.text()).toContain("已购课程");
     wrapper.unmount();
   });
 });

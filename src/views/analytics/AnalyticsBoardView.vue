@@ -34,13 +34,6 @@
           <strong class="metric-value">{{ store.profile.courseCount }}</strong>
           <span class="metric-note">门课程</span>
         </article>
-        <article class="metric-card">
-          <span class="metric-label">视频完成度</span>
-          <strong class="metric-value">{{ videoText }}</strong>
-          <span class="metric-note">
-            {{ store.profile.completedVideoCount }} / {{ store.profile.totalVideoCount }} 个视频
-          </span>
-        </article>
         <article class="metric-card metric-card--accent">
           <span class="metric-label">整体正确率</span>
           <strong class="metric-value">{{ rateText(store.profile.overallAccuracy) }}</strong>
@@ -54,7 +47,7 @@
         <article class="metric-card">
           <span class="metric-label">最近活跃</span>
           <strong class="metric-value metric-value--time">{{ activeText }}</strong>
-          <span class="metric-note">视频完成或答题时间</span>
+          <span class="metric-note">最近一次交卷时间</span>
         </article>
       </section>
 
@@ -215,11 +208,6 @@ let chartObserver: ResizeObserver | null = null;
 const busy = computed<boolean>(() => identityLoading.value || store.loading);
 const loading = computed<boolean>(() => busy.value);
 const message = computed<string>(() => identityError.value || store.error);
-const videoText = computed<string>(() => {
-  const profile = store.profile;
-  if (!profile || profile.totalVideoCount === 0) return "—";
-  return rateText(profile.completedVideoCount / profile.totalVideoCount);
-});
 const activeText = computed<string>(() => {
   const value = store.profile?.lastActiveAt;
   if (!value) return "—";
@@ -259,11 +247,15 @@ function typeLabel(value: string): string {
 /**
  * 解析当前学员 ID。
  *
- * 优先复用练习页已经验证过的真实课程平台身份；页面刷新后练习 store 为空，
- * 则用门户 token 重新读取会员 ID。不能退回 useSession 的默认演示学生。
+ * 只认**真实登录身份**：练习页已连上课程平台时直接复用它的会员 ID；否则用门户
+ * token 重新读取会员 ID。
+ *
+ * 学情看板的数据是学员自己的学习记录，因此演示模式（`demoMode`）下练习 store 里
+ * 的本地桩学员（9300001）不能当身份用，否则会拿桩 ID 去查真实库；同样也不退回
+ * useSession 的默认演示学生。
  */
 async function resolveStudentId(): Promise<string> {
-  if (practice.studentId) return practice.studentId;
+  if (!practice.demoMode && practice.studentId) return practice.studentId;
   if (!portal.token.trim()) return "";
   return analyticsApi.memberId(portal.token);
 }
@@ -277,7 +269,8 @@ async function loadBoard(): Promise<void> {
       throw new Error("未找到当前登录学员，请重新登录课程平台");
     }
     session.setStudentId(studentId);
-    await store.load(studentId);
+    // 课程平台会话透传给后端：已购课程与课件数必须读真实接口，不能读空缓存表。
+    await store.load(studentId, portal.token);
     await nextTick();
     drawChart();
   } catch (reason) {
@@ -455,7 +448,7 @@ h1 {
 
 .profile-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
