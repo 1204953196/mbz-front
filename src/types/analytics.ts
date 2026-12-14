@@ -19,8 +19,8 @@ export interface MasteryTrendPoint {
   date: string
   accuracy: number
   /** 模块（课程）归属，用于趋势卡上方的模块切换按钮分组；可能为空串。 */
-  courseId: string
-  courseTitle: string
+  courseId?: string
+  courseTitle?: string
 }
 
 export interface AnalyticsSample {
@@ -48,8 +48,8 @@ export interface WeakPoint {
   accuracy: number
   reason: string
   /** 模块（课程）归属：薄弱点卡片跟随模块切换一起过滤。 */
-  courseId: string
-  courseTitle: string
+  courseId?: string
+  courseTitle?: string
   answerCount: number
   correctCount: number
   recentAccuracy: number | null

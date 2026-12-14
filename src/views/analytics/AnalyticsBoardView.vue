@@ -2,8 +2,7 @@
   <main class="analytics-page">
     <header class="analytics-head">
       <div>
-        <p class="analytics-kicker">LEARNING INSIGHTS</p>
-        <h1>学情看板</h1>
+        <h1 class="page-heading">学情报告</h1>
       </div>
       <el-button :loading="busy" aria-label="刷新学情数据" @click="refresh">
         刷新数据
@@ -19,7 +18,8 @@
       :title="message"
     >
       <template #default>
-        <el-button link type="primary" @click="refresh">重新加载</el-button>
+        <el-button v-if="identityExpired || store.expired" link type="primary" @click="loginAgain">重新登录</el-button>
+        <el-button v-else link type="primary" :disabled="busy" @click="refresh">重新加载</el-button>
       </template>
     </el-alert>
 
@@ -28,6 +28,11 @@
     </section>
 
     <template v-else-if="store.profile">
+      <div v-if="!store.sample.totalAnswers" class="next-step">
+        <span>还没有作答记录，完成练习或考试后就能查看分析。</span>
+        <button v-if="store.profile.courseCount" class="action action--small" @click="router?.push('/practice')">开始练习</button>
+        <button v-else class="action action--small" @click="router?.push('/courses')">浏览课程</button>
+      </div>
       <section class="profile-grid" aria-label="学习画像">
         <article class="metric-card">
           <span class="metric-label">已购课程</span>
@@ -47,7 +52,7 @@
         <article class="metric-card">
           <span class="metric-label">最近活跃</span>
           <strong class="metric-value metric-value--time">{{ activeText }}</strong>
-          <span class="metric-note">最近一次交卷时间</span>
+          <span class="metric-note">上次学习或交卷时间</span>
         </article>
       </section>
 
@@ -156,7 +161,7 @@
         <aside class="panel weak-panel">
           <header class="panel-head">
             <div>
-              <h2>薄弱点归因</h2>
+              <h2>优先复习</h2>
             </div>
           </header>
 
@@ -177,8 +182,8 @@
                   : undefined
               "
               @click="focusFromWeak(point.chapterId)"
-              @keydown.enter.prevent="focusFromWeak(point.chapterId)"
-              @keydown.space.prevent="focusFromWeak(point.chapterId)"
+              @keydown.enter.self.prevent="focusFromWeak(point.chapterId)"
+              @keydown.space.self.prevent="focusFromWeak(point.chapterId)"
             >
               <div class="weak-title-row">
                 <div>
@@ -211,6 +216,7 @@
                 <summary>完整归因与建议</summary>
                 <p>{{ point.reason }}</p>
               </details>
+              <button class="text-link ask" @click.stop="explain(point.topics[0] || point.chapterTitle)">请助教讲解这一点 →</button>
             </article>
           </div>
           <!--
@@ -225,7 +231,7 @@
           <el-empty
             v-else
             :image-size="76"
-            description="暂无已判分的作答数据"
+            :description="weakEmptyMessage"
           />
         </aside>
       </section>
@@ -255,11 +261,12 @@ import {
 } from "echarts/components";
 import { init, use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { routerKey } from "vue-router";
+import { useTeachingStore } from "@/stores/teaching";
 import { analyticsApi } from "@/api/analytics";
-import { analyticsFixtureEnabled } from "@/api/analyticsFixture";
-import { useAnalyticsStore } from "@/stores/analytics";
+import { isLearningSessionExpired, useAnalyticsStore } from "@/stores/analytics";
 import { usePortalStore } from "@/stores/portal";
 import { usePracticeStore } from "@/stores/practice";
 import { useSessionStore } from "@/stores/useSession";
@@ -280,12 +287,17 @@ use([
   CanvasRenderer
 ]);
 
-const analytics = useAnalyticsStore();
+const router = inject(routerKey, null);
+const teaching = useTeachingStore();
+function explain(topic: string) {
+  teaching.prepare("我想复习「" + topic + "」，请用一个例子讲讲容易出错的地方。", "返回学情报告", "/analytics");
+  void router?.push("/chat?tab=teaching");
+}
+const store = useAnalyticsStore();
 const portal = usePortalStore();
 const practice = usePracticeStore();
 const session = useSessionStore();
 
-const store = analytics;
 const chartEl = ref<HTMLElement | null>(null);
 
 /** 后端把标题拼成「课程 · 课件」，这里用同一分隔符做模块名兜底。 */
@@ -364,21 +376,23 @@ const moduleTabs = computed<ModuleTab[]>(() => {
     );
 });
 
-const activeModuleId = ref<string>("");
+const activeModuleId = ref<string | null>(null);
 
 /** 已购课程数与有作答记录的模块数不一致时，提示还有哪些课程没有数据。 */
 const moduleHint = computed(() => {
   const total = store.profile?.courseCount ?? 0;
+  // 旧接口没有课程归属，无法据此推断还有几门课未练习。
+  if (moduleTabs.value.some(tab => !tab.id)) return "";
   const covered = moduleTabs.value.length;
   if (total > covered && covered > 0) {
-    return `已购 ${total} 门课程，其中 ${covered} 门有作答记录；其余课程暂无练习或考试数据可分析。`;
+    return `已购 ${total} 门课程，其中 ${covered} 门有作答记录。其余课程暂无练习或考试数据可分析。`;
   }
   return "";
 });
 
 /** 默认选中最近练过的模块：排序后第一个就是它。 */
-function pickDefaultModule(tabs: ModuleTab[]): string {
-  return tabs.length > 0 ? tabs[0].id : "";
+function pickDefaultModule(tabs: ModuleTab[]): string | null {
+  return tabs[0]?.id ?? null;
 }
 
 watch(
@@ -389,7 +403,6 @@ watch(
       // 换模块后上一模块里被聚焦的知识点不应影响新模块的默认显示。
       focusedSeries.value = "";
     }
-    void nextTick(() => drawChart());
   },
   { immediate: true }
 );
@@ -439,12 +452,16 @@ const trendAriaLabel = computed(() => {
 
 const identityLoading = ref(false);
 const identityError = ref("");
+const identityExpired = ref(false);
 let chart: ReturnType<typeof init> | null = null;
 let chartObserver: ResizeObserver | null = null;
 
 const busy = computed<boolean>(() => identityLoading.value || store.loading);
 const loading = computed<boolean>(() => busy.value);
 const message = computed<string>(() => identityError.value || store.error);
+const weakEmptyMessage = computed(() => {
+  return store.sample.totalAnswers ? "作答暂未关联章节，无法生成复习建议" : "暂无已判分的作答数据";
+});
 const activeText = computed<string>(() => {
   const value = store.profile?.lastActiveAt;
   if (!value) return "—";
@@ -481,43 +498,46 @@ function typeLabel(value: string): string {
   }[value] ?? value;
 }
 
-/**
- * 解析当前学员 ID。
- *
- * 只认**真实登录身份**：练习页已连上课程平台时直接复用它的会员 ID；否则用门户
- * token 重新读取会员 ID。
- *
- * 学情看板的数据是学员自己的学习记录，因此演示模式（`demoMode`）下练习 store 里
- * 的本地桩学员（9300001）不能当身份用，否则会拿桩 ID 去查真实库；同样也不退回
- * useSession 的默认演示学生。
- */
+/** 复用已认证的身份，演示学员不得用于查询真实学情。 */
 async function resolveStudentId(): Promise<string> {
-  // 本地点测（?mock=1）不依赖登录态与上游会员接口，直接给固定学员 ID。
-  if (import.meta.env.DEV && analyticsFixtureEnabled()) return "2130590644638494722";
-  if (!practice.demoMode && practice.studentId) return practice.studentId;
   if (!portal.token.trim()) return "";
+  if (session.studentId) return session.studentId;
+  if (practice.studentId && !practice.demoMode) return practice.studentId;
   return analyticsApi.memberId(portal.token);
 }
 
+let revision = 0;
 async function loadBoard(): Promise<void> {
+  const current = ++revision;
+  const token = portal.token;
   identityLoading.value = true;
   identityError.value = "";
+  identityExpired.value = false;
   try {
     const studentId = await resolveStudentId();
+    if (current !== revision || token !== portal.token) return;
     if (!studentId) {
-      throw new Error("未找到当前登录学员，请重新登录课程平台");
+      identityExpired.value = true;
+      identityError.value = "未找到当前登录学员，请重新登录课程平台";
+      store.reset();
+      return;
     }
     session.setStudentId(studentId);
     // 课程平台会话透传给后端：已购课程与课件数必须读真实接口，不能读空缓存表。
-    await store.load(studentId, portal.token);
-    await nextTick();
-    drawChart();
+    await store.load(studentId, token);
   } catch (reason) {
+    if (current !== revision || token !== portal.token) return;
+    identityExpired.value = isLearningSessionExpired(reason);
     identityError.value = reason instanceof Error ? reason.message : "学员身份读取失败";
     store.reset();
   } finally {
-    identityLoading.value = false;
+    if (current === revision) identityLoading.value = false;
   }
+}
+
+function loginAgain() {
+  portal.logout();
+  void router?.replace({ path: "/login", query: { redirect: "/analytics" } });
 }
 
 function refresh(): void {
@@ -526,6 +546,8 @@ function refresh(): void {
 
 function drawChart(): void {
   if (!chartEl.value || visibleTrend.value.length === 0) {
+    chartObserver?.disconnect();
+    chartObserver = null;
     chart?.dispose();
     chart = null;
     return;
@@ -564,7 +586,7 @@ function twoLineTitle(value: string): string {
 
 /** 折线配色：知识点可能一次出现十几个，备足 12 色以减少重色。 */
 const SERIES_PALETTE = [
-  "#0071e3", "#ff9f0a", "#30d158", "#bf5af2", "#64d2ff", "#ff375f",
+  "#087f70", "#de8e23", "#5583db", "#9056b0", "#bc5c75", "#ff375f",
   "#5e5ce6", "#ffd60a", "#00c7be", "#ac8e68", "#ff6482", "#8e8e93"
 ];
 
@@ -573,7 +595,7 @@ const SERIES_PALETTE = [
  *
  * 图例不能交给 ECharts 画在画布底部：知识点一多就会换行占掉半张图，
  * 把横轴日期和折线一起盖住。这里改成图表下方的 HTML 列表，
- * 高度固定、可滚动、可点击隐藏单条曲线。
+ * 高度固定、可滚动、可点击聚焦单条曲线。
  */
 const trendLegend = computed(() => {
   const seen = new Map<string, string>();
@@ -608,7 +630,6 @@ const trendFocusable = computed(
 watch(trendLegend, (list) => {
   if (focusedSeries.value && !list.some((item) => item.chapterId === focusedSeries.value)) {
     focusedSeries.value = "";
-    void nextTick(() => drawChart());
   }
 });
 
@@ -617,19 +638,16 @@ function selectModule(id: string): void {
   if (id === activeModuleId.value) return;
   activeModuleId.value = id;
   focusedSeries.value = "";
-  void nextTick(() => drawChart());
 }
 
 /** 点一次聚焦这条线，再点一次回到全部。 */
 function toggleFocus(chapterId: string): void {
   focusedSeries.value = focusedSeries.value === chapterId ? "" : chapterId;
-  drawChart();
 }
 
 function clearFocus(): void {
   if (!focusedSeries.value) return;
   focusedSeries.value = "";
-  drawChart();
 }
 
 /** 点右侧薄弱点卡片：把左侧趋势图聚焦到同一个知识点，两边对得上。 */
@@ -742,6 +760,7 @@ function chartOption(points: MasteryTrendPoint[]) {
     aria: { enabled: true, decal: { show: false } },
     tooltip: {
       trigger: "axis",
+      confine: true,
       valueFormatter: (value: unknown) =>
         typeof value === "number" ? value.toFixed(1) + "%" : "—"
     },
@@ -778,6 +797,7 @@ function snapshotOption(points: MasteryTrendPoint[]) {
     aria: { enabled: true, decal: { show: false } },
     tooltip: {
       trigger: "item",
+      confine: true,
       valueFormatter: (value: unknown) =>
         typeof value === "number" ? value.toFixed(1) + "%" : "—"
     },
@@ -879,12 +899,13 @@ function resizeChart(): void {
   chart?.resize();
 }
 
-onMounted(() => {
-  window.addEventListener("resize", resizeChart);
-  void loadBoard();
-});
+watch([() => portal.account, () => portal.token], loadBoard, { immediate: true });
+// 学习首页也会更新这份数据，应在当前图表容器挂载后绘制最新结果。
+watch([chartEl, visibleTrend, focusedSeries], drawChart, { flush: "post" });
+onMounted(() => window.addEventListener("resize", resizeChart));
 
 onBeforeUnmount(() => {
+  revision++;
   window.removeEventListener("resize", resizeChart);
   chartObserver?.disconnect();
   chartObserver = null;
@@ -897,7 +918,7 @@ onBeforeUnmount(() => {
 .analytics-page {
   max-width: 1180px;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-5) var(--space-12);
+  padding-bottom: 22px;
 }
 
 .analytics-head {
@@ -908,21 +929,8 @@ onBeforeUnmount(() => {
   margin-bottom: var(--space-6);
 }
 
-.analytics-kicker {
-  margin: 0 0 6px;
-  color: var(--blue);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(28px, 4vw, 42px);
-  line-height: 1.08;
-  letter-spacing: -0.035em;
-}
-
+.next-step { padding: 16px; background: var(--tint); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; border-radius: 16px; font-size: 14px; }
+.ask { font-size: 13px; margin-top: 12px; }
 .analytics-alert {
   margin-bottom: var(--space-5);
 }
@@ -955,8 +963,8 @@ h1 {
 }
 
 .metric-card--accent {
-  border-color: rgba(0, 113, 227, 0.22);
-  background: linear-gradient(155deg, #ffffff 25%, #eef5ff 100%);
+  border-color: #9bddcd;
+  background: linear-gradient(155deg, #ffffff 25%, var(--tint) 100%);
 }
 
 .metric-label {
@@ -1037,6 +1045,8 @@ h1 {
 }
 
 .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--space-5);
 }
 
@@ -1091,14 +1101,14 @@ h1 {
 }
 
 .module-tab.active {
-  border-color: #0071e3;
-  background: rgba(0, 113, 227, 0.07);
+  border-color: var(--brand-dark);
+  background: var(--tint);
 }
 
 .module-tab-name {
   overflow: hidden;
   max-width: 100%;
-  color: #1d1d1f;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -1106,24 +1116,24 @@ h1 {
 }
 
 .module-tab.active .module-tab-name {
-  color: #0071e3;
+  color: var(--brand-dark);
 }
 
 .module-tab-meta {
-  color: #8e8e93;
+  color: var(--ink-3);
   font-size: 11px;
 }
 
 .module-hint {
   margin: 0 0 8px;
-  color: #8e8e93;
+  color: var(--ink-3);
   font-size: 12px;
 }
 
 .trend-legend {
   display: grid;
   /* 「课程 · 课件」要完整可读，150px 一栏会把标题截成半句话，一栏放宽到 200px。 */
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
   gap: 3px 10px;
   max-height: 200px;
   margin: 0;
@@ -1140,7 +1150,7 @@ h1 {
   padding: 0;
   border: 0;
   background: none;
-  color: #55555a;
+  color: var(--ink-2);
   font-size: 11px;
   line-height: 16px;
   text-align: left;
@@ -1148,7 +1158,7 @@ h1 {
 }
 
 .trend-legend-item.is-active {
-  color: #0071e3;
+  color: var(--brand-dark);
   font-weight: 600;
 }
 
@@ -1200,14 +1210,14 @@ h1 {
 }
 
 .weak-empty strong {
-  color: #1d1d1f;
+  color: var(--ink);
   font-size: 14px;
   font-weight: 600;
 }
 
 .weak-empty span:last-child {
   max-width: 240px;
-  color: #8e8e93;
+  color: var(--ink-3);
   font-size: 12px;
   line-height: 18px;
 }
@@ -1226,17 +1236,17 @@ h1 {
 }
 
 .weak-item.is-clickable:hover {
-  border-color: rgba(0, 113, 227, 0.42);
+  border-color: var(--brand);
 }
 
 .weak-item.is-clickable:focus-visible {
-  outline: 2px solid rgba(0, 113, 227, 0.5);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
 .weak-item.is-focused {
-  border-color: #0071e3;
-  background: rgba(0, 113, 227, 0.05);
+  border-color: var(--brand-dark);
+  background: var(--tint);
 }
 
 .focus-bar {
@@ -1246,21 +1256,21 @@ h1 {
   margin: 0 0 6px;
   padding: 4px 8px;
   border-radius: 8px;
-  background: rgba(0, 113, 227, 0.07);
+  background: var(--tint);
   font-size: 11px;
   line-height: 18px;
 }
 
 .focus-bar__tag {
   flex: none;
-  color: #0071e3;
+  color: var(--brand-dark);
   font-weight: 600;
 }
 
 .focus-bar__name {
   min-width: 0;
   overflow: hidden;
-  color: #1d1d1f;
+  color: var(--ink);
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1279,7 +1289,7 @@ h1 {
   padding: 0;
   border: 0;
   background: none;
-  color: #0071e3;
+  color: var(--brand-dark);
   font-size: 11px;
   cursor: pointer;
 }
@@ -1380,7 +1390,7 @@ h1 {
   border-radius: var(--radius-card);
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1090px) {
   .profile-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1404,20 +1414,10 @@ h1 {
 }
 
 @media (max-width: 640px) {
-  .analytics-page {
-    padding: var(--space-4) var(--space-3) var(--space-8);
-  }
-
-  .analytics-head {
-    flex-direction: column;
-  }
-
-  .profile-grid {
-    grid-template-columns: 1fr;
-  }
+  .next-step { align-items: flex-start; flex-direction: column; }
 
   .metric-card {
-    min-height: 108px;
+    min-height: 97px;
   }
 
   .trend-chart {

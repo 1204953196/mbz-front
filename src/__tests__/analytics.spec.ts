@@ -2,6 +2,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
+import { init } from "echarts/core";
+import { analyticsFixtureBoard } from "@/api/analyticsFixture";
 
 import { analyticsApi } from "@/api/analytics";
 import { useAnalyticsStore } from "@/stores/analytics";
@@ -113,6 +116,116 @@ beforeEach(() => {
 });
 
 describe("学情看板", () => {
+  it("会话失效时提供重新登录入口并保留报告回跳地址", async () => {
+    vi.mocked(analyticsApi.student).mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
+    const pinia = createPinia();
+    const portal = usePortalStore(pinia);
+    portal.login("学员", "expired");
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: ["/analytics", "/login"].map(path => ({ path, component: { template: "<div />" } }))
+    });
+    await router.push("/analytics");
+    const wrapper = mount(AnalyticsBoardView, { global: { plugins: [pinia, ElementPlus, router] } });
+    await flushPromises();
+    expect(wrapper.get(".analytics-alert button").text()).toBe("重新登录");
+    await wrapper.get(".analytics-alert button").trigger("click");
+    await flushPromises();
+    expect(portal.isLoggedIn).toBe(false);
+    expect(router.currentRoute.value.path).toBe("/login");
+    expect(router.currentRoute.value.query.redirect).toBe("/analytics");
+    wrapper.unmount();
+  });
+
+  it("刷新失败后回到空状态，再成功刷新时重新挂载图表", async () => {
+    const pinia = createPinia();
+    usePortalStore(pinia).login("学员", "active");
+    const wrapper = mount(AnalyticsBoardView, { global: { plugins: [pinia, ElementPlus] } });
+    await flushPromises();
+    expect(init).toHaveBeenCalledTimes(1);
+    vi.mocked(analyticsApi.student).mockRejectedValueOnce(new Error("暂时无法读取学情"));
+    await wrapper.get(".analytics-head button").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".trend-chart").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("75.0%");
+    await wrapper.get(".analytics-alert button").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".trend-chart").exists()).toBe(true);
+    expect(init).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+
+  it("同页切换账号重新读取身份，不显示旧图表或归属异常的报告", async () => {
+    const pinia = createPinia();
+    const portal = usePortalStore(pinia);
+    portal.login("学员一", "first");
+    const wrapper = mount(AnalyticsBoardView, { global: { plugins: [pinia, ElementPlus] } });
+    await flushPromises();
+    vi.mocked(analyticsApi.memberId).mockResolvedValueOnce("another-id");
+    portal.login("学员二", "second");
+    await flushPromises();
+    expect(analyticsApi.student).toHaveBeenLastCalledWith("another-id", "second");
+    expect(wrapper.find(".analytics-alert").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("75.0%");
+    expect(wrapper.find(".trend-chart").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("有作答但无法关联章节时不推断已掌握所有章节", async () => {
+    vi.mocked(analyticsApi.student).mockResolvedValueOnce({ ...board, trend: [], weakPoints: [] });
+    const pinia = createPinia();
+    usePortalStore(pinia).login("学员", "active");
+    const wrapper = mount(AnalyticsBoardView, { global: { plugins: [pinia, ElementPlus] } });
+    await flushPromises();
+    expect(wrapper.get(".weak-panel").text()).toContain("关联章节");
+    expect(wrapper.text()).not.toContain("暂未发现正确率低于");
+    wrapper.unmount();
+  });
+
+  it("旧接口未提供课程归属时完整展示趋势和薄弱点，不误报已购课程覆盖率", async () => {
+    const oldPoint = { chapterId: "legacy", chapterTitle: "原有章节", date: "2026-12-11", accuracy: 0.5 };
+    vi.mocked(analyticsApi.student).mockResolvedValueOnce({
+      ...board,
+      profile: { ...board.profile, courseCount: 3 },
+      trend: [oldPoint],
+      weakPoints: [{ ...board.weakPoints[0], ...oldPoint, courseId: undefined, courseTitle: undefined }]
+    });
+    const pinia = createPinia();
+    usePortalStore(pinia).login("学员", "token");
+    const wrapper = mount(AnalyticsBoardView, { global: { plugins: [pinia, ElementPlus] } });
+    await flushPromises();
+    expect(wrapper.find(".module-tab").exists()).toBe(false);
+    expect(wrapper.find(".module-hint").exists()).toBe(false);
+    expect(wrapper.get(".weak-item h3").text()).toBe("原有章节");
+    expect(chartOptions.at(-1)?.series).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it("切换课程同步更新薄弱点，清除其他课程的聚焦，允许查看未归属记录", async () => {
+    const response = analyticsFixtureBoard(board.profile.studentId);
+    response.trend.push(point("old", "历史章节", "2026-12-01", 0.5, "", ""));
+    response.weakPoints.push(weakPoint("old", "历史章节", "历史建议", "", ""));
+    vi.mocked(analyticsApi.student).mockResolvedValueOnce(response);
+    const pinia = createPinia();
+    usePortalStore(pinia).login("学员", "token");
+    const wrapper = mount(AnalyticsBoardView, { global: { plugins: [pinia, ElementPlus] } });
+    await flushPromises();
+    const tabs = wrapper.findAll(".module-tab");
+    expect(tabs).toHaveLength(4);
+    expect(tabs[0].attributes("aria-pressed")).toBe("true");
+    expect(wrapper.findAll(".weak-item")).toHaveLength(3);
+    await wrapper.get(".trend-legend-item").trigger("click");
+    expect(wrapper.find(".focus-bar").exists()).toBe(true);
+    await tabs[1].trigger("click");
+    expect(wrapper.find(".focus-bar").exists()).toBe(false);
+    expect(wrapper.get(".weak-panel").text()).toContain("机器学习基础");
+    expect(wrapper.get(".weak-panel").text()).not.toContain("Transformer 实战");
+    await tabs[3].trigger("click");
+    expect(tabs[3].text()).toContain("未归属模块");
+    expect(wrapper.get(".weak-item h3").text()).toBe("历史章节");
+    wrapper.unmount();
+  });
+
   it("store 写入画像、趋势和薄弱点", async () => {
     const pinia = createPinia();
     setActivePinia(pinia);
@@ -486,6 +599,7 @@ describe("学情看板", () => {
   it("完全没有作答数据时只提示暂无，不夸学生", async () => {
     vi.mocked(analyticsApi.student).mockResolvedValue({
       ...board,
+      sample: { ...board.sample, totalAnswers: 0, correctAnswers: 0 },
       trend: [],
       weakPoints: []
     });
@@ -537,11 +651,14 @@ describe("学情看板", () => {
     wrapper.unmount();
   });
 
-  it("不再展示视频完成度卡片", async () => {
+  it.each([[0, "浏览课程"], [1, "开始练习"]] as const)("无作答且有 %i 门课时提供合理入口，不展示视频完成度", async (courseCount, action) => {
     vi.mocked(analyticsApi.student).mockResolvedValueOnce({
       ...board,
       profile: {
         ...board.profile,
+        courseCount,
+        overallAccuracy: null,
+        subjectiveAvgScore: null,
         completedVideoCount: 0,
         totalVideoCount: 0
       },
@@ -569,6 +686,8 @@ describe("学情看板", () => {
     expect(wrapper.text()).not.toContain("视频完成度");
     expect(wrapper.text()).not.toContain("个视频");
     expect(wrapper.text()).toContain("已购课程");
+    expect(wrapper.get(".next-step button").text()).toBe(action);
+    expect(wrapper.get(".metric-card--accent strong").text()).toBe("—");
     wrapper.unmount();
   });
 });
