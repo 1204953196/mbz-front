@@ -57,7 +57,8 @@
           </optgroup>
         </select>
         <input v-model.trim="phone" aria-label="联系电话" type="tel" inputmode="tel" placeholder="本人手机号" maxlength="11" />
-        <label><input v-model="agreed" type="checkbox" /> 同意课程老师通过此号码联系我</label>
+        <input v-model.trim="wechat" aria-label="微信号" type="text" inputmode="text" placeholder="微信号（选填，不填则同手机号）" maxlength="64" />
+        <label><input v-model="agreed" type="checkbox" /> 同意课程老师通过手机号或微信号联系我</label>
         <button type="submit" class="action action--small" :disabled="!canBook">确认预约</button>
       </form>
       <button v-else class="appointment" :disabled="sending" @click="reserve()"><Phone />预约老师联系</button>
@@ -93,6 +94,7 @@ const interest = ref("");
 const activeCourse = ref("");
 const directions = [...new Set([...categories, ...options.map(item => item.direction)])].filter(Boolean);
 const phone = ref("");
+const wechat = ref("");
 const agreed = ref(false);
 const reserving = ref(false);
 const captured = ref(false);
@@ -101,7 +103,7 @@ let conversationId = "";
 
 function cancel() {
   reserving.value = agreed.value = false;
-  phone.value = interest.value = "";
+  phone.value = wechat.value = interest.value = "";
 }
 function reserve(courseName?: string) {
   interest.value = courseName ?? activeCourse.value;
@@ -114,7 +116,8 @@ function book() {
   // 后端从独立的意向句抽取方向，课程原名通过备注传递，避免只登记到手机号。
   const goal = course ? "我想学" + course.category + "。" : "";
   const note = interest.value ? "备注：意向课程《" + interest.value + "》。" : "";
-  void send(goal + note + "我同意老师联系我，电话：" + phone.value + "。");
+  const wechatText = wechat.value ? "微信号：" + wechat.value + "。" : "";
+  void send(goal + note + "我同意老师联系我，电话：" + phone.value + "。" + wechatText);
   cancel();
 }
 function minimize() {
