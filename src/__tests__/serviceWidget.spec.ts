@@ -306,6 +306,23 @@ describe("ServiceWidget（门户营销助手）", () => {
     wrapper.unmount();
   });
 
+  it("预约表单可填写微信号，选填时随登记消息发送", async () => {
+    const { wrapper } = await mountWidget();
+    postMock.mockResolvedValue(reply("已登记"));
+    openConsultPanel();
+    await flushPromises();
+    await wrapper.get(".appointment").trigger("click");
+    await wrapper.get('input[type="tel"]').setValue("13800000000");
+    await wrapper.get('input[aria-label="微信号"]').setValue("wxid_abc01");
+    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await wrapper.get(".reservation").trigger("submit");
+    await flushPromises();
+    expect(postMock.mock.calls[0][1].message).toBe(
+      "我同意老师联系我，电话：13800000000。微信号：wxid_abc01。",
+    );
+    wrapper.unmount();
+  });
+
   it("咨询消息的国际区号手机号与微信在展示时脱敏，发送内容不变", async () => {
     const { wrapper } = await mountWidget();
     const content = "微信号：sample_user_8，手机号 +8613800000000";
